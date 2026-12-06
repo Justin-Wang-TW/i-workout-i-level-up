@@ -1,6 +1,7 @@
 // 「修行」分頁：六十六日築基、功法、出門歷練、靈田丹房、法寶
 import { useState } from 'react';
 import { BossSection } from './Season.tsx';
+import { BattleSection } from './Battle.tsx';
 import { GearIcon } from '../components/GearIcon.tsx';
 import {
   DIFFICULTY_LABEL,
@@ -63,9 +64,10 @@ import { LookEditor } from './LookEditor.tsx';
 import { RestPanel } from './Rest.tsx';
 import { RootQuiz } from './RootQuiz.tsx';
 
-type Section = 'path' | 'boss' | 'look' | 'skills' | 'journey' | 'garden' | 'gear';
+type Section = 'path' | 'battle' | 'boss' | 'look' | 'skills' | 'journey' | 'garden' | 'gear';
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'path', label: '築基' },
+  { id: 'battle', label: '降妖' },
   { id: 'boss', label: '秘境' },
   { id: 'look', label: '形象' },
   { id: 'skills', label: '功法' },
@@ -111,6 +113,7 @@ export function Path({ initial = 'path' }: { initial?: Section }) {
         ))}
       </div>
       {section === 'path' && <PathSection />}
+      {section === 'battle' && <BattleSection />}
       {section === 'boss' && <BossSection />}
       {section === 'look' && <LookEditor />}
       {section === 'skills' && <SkillsSection />}

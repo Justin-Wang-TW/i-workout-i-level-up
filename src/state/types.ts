@@ -5,6 +5,7 @@ import type {
   Difficulty,
   GearSlot,
   HerbId,
+  IdleState,
   LotCategory,
   LotRank,
   MealId,
@@ -126,6 +127,8 @@ export interface SaveData {
   reminders?: ReminderPrefs;
   /** 這個裝置的識別碼，用來判斷雲端存檔是不是別台手機寫的 */
   deviceId?: string;
+  /** 降妖放置打怪（v1.2 起） */
+  idle?: IdleState;
   /** 存檔最後修改時間 */
   savedAt?: string;
 }

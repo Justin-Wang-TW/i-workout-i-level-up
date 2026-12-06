@@ -16,6 +16,7 @@ import { Path } from './screens/Path.tsx';
 import { CloudSyncProvider } from './cloud/CloudSync.tsx';
 import { BackupProvider } from './cloud/Backup.tsx';
 import { ConflictBanner } from './screens/CloudPanels.tsx';
+import { IdleKeeper } from './screens/Battle.tsx';
 import { settleStepGoal } from './state/season.ts';
 import { GameProvider, useGame } from './state/GameContext.tsx';
 import { claimableCount, markLevelSeen, streakOn, totalXp } from './state/game.ts';
@@ -150,7 +151,7 @@ function Shell() {
   };
   const [workoutOpen, setWorkoutOpen] = useState(false);
   const [walkOpen, setWalkOpen] = useState(false);
-  const [pathSection, setPathSection] = useState<'path' | 'look' | 'boss'>('path');
+  const [pathSection, setPathSection] = useState<'path' | 'look' | 'boss' | 'battle'>('path');
 
   if (!save.player) {
     return (
@@ -194,6 +195,10 @@ function Shell() {
               setPathSection('boss');
               setTab('path');
             }}
+            onGoBattle={() => {
+              setPathSection('battle');
+              setTab('path');
+            }}
           />
         )}
         {tab === 'quests' && <Quests />}
@@ -222,6 +227,7 @@ function Shell() {
       <CelebrationOverlay />
       <PathKeeper />
       <GoalKeeper />
+      <IdleKeeper />
       <Toasts />
     </div>
   );

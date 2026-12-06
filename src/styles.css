@@ -2779,3 +2779,271 @@ textarea:focus {
   border-radius: 10px;
   font-size: 14px;
 }
+
+/* ───────── v1.2 降妖 ───────── */
+.arena .scene {
+  border: 1px solid rgba(201, 180, 138, 0.45);
+}
+.arena-stage {
+  position: absolute;
+  inset: 0;
+}
+.arena-hud {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  display: flex;
+  gap: 8px;
+  z-index: 3;
+}
+.arena-hud span {
+  background: rgba(7, 9, 18, 0.7);
+  border: 1px solid var(--gold-soft);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+.arena-stage-no {
+  color: var(--gold);
+  font-family: var(--serif);
+}
+.arena-player {
+  position: absolute;
+  left: 6%;
+  bottom: 6%;
+  line-height: 0;
+  z-index: 2;
+}
+.arena-player.fighting {
+  animation: lunge 0.9s ease-in-out infinite;
+}
+@keyframes lunge {
+  0%, 55%, 100% { transform: translateX(0); }
+  70% { transform: translateX(22px) rotate(4deg); }
+  80% { transform: translateX(16px); }
+}
+.arena-monster {
+  position: absolute;
+  right: 5%;
+  bottom: 8%;
+  width: 46%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 2;
+}
+.m-hp {
+  width: 100%;
+  margin-bottom: 4px;
+  text-align: center;
+  font-size: 12px;
+}
+.m-hp .m-name {
+  display: inline-block;
+  background: rgba(7, 9, 18, 0.7);
+  border-radius: 6px;
+  padding: 1px 8px;
+  margin-bottom: 3px;
+}
+.m-hp .m-name b {
+  color: var(--gold);
+}
+.m-hp .bar {
+  height: 7px;
+}
+.m-body {
+  line-height: 0;
+  animation: m-enter 0.45s ease-out;
+}
+.monster-art {
+  animation: m-bob 1.6s ease-in-out infinite;
+  overflow: visible;
+}
+.monster-art.boss .m-aura {
+  animation: m-aura 1.4s ease-in-out infinite;
+  transform-origin: 50px 52px;
+}
+.m-hit {
+  animation: m-hit 0.9s ease-out;
+}
+.m-dying {
+  position: absolute;
+  bottom: 0;
+  line-height: 0;
+  pointer-events: none;
+  animation: m-die 0.7s ease-in forwards;
+}
+.m-flicker {
+  animation: m-flicker 0.8s ease-in-out infinite alternate;
+}
+.m-glow {
+  animation: m-flicker 1s ease-in-out infinite alternate;
+}
+@keyframes m-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes m-aura {
+  0%, 100% { opacity: 0.12; transform: scale(1); }
+  50% { opacity: 0.28; transform: scale(1.06); }
+}
+@keyframes m-hit {
+  0%, 68% { transform: translateX(0); filter: none; }
+  72% { transform: translateX(10px); filter: brightness(2.2) saturate(0.4); }
+  78% { transform: translateX(-6px); filter: brightness(1.6); }
+  86% { transform: translateX(3px); filter: none; }
+  100% { transform: translateX(0); }
+}
+@keyframes m-die {
+  0% { opacity: 1; transform: translateY(0) rotate(0) scale(1); filter: brightness(2); }
+  100% { opacity: 0; transform: translateY(14px) rotate(18deg) scale(0.7); filter: grayscale(1); }
+}
+@keyframes m-enter {
+  0% { opacity: 0; transform: translateX(30px) scale(0.85); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes m-flicker {
+  from { opacity: 0.75; }
+  to { opacity: 1; }
+}
+.qi-bolt {
+  position: absolute;
+  left: 30%;
+  bottom: 34%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffbe6 0%, #8ff0d0 45%, rgba(95, 212, 176, 0) 70%);
+  box-shadow: 0 0 14px #5fd4b0;
+  opacity: 0;
+  z-index: 3;
+  animation: qi-fly 0.9s ease-in;
+}
+.qi-bolt.crit {
+  background: radial-gradient(circle, #fff 0%, #ffd56b 45%, rgba(227, 192, 107, 0) 70%);
+  box-shadow: 0 0 18px #e3c06b;
+  transform: scale(1.5);
+}
+@keyframes qi-fly {
+  0%, 55% { opacity: 0; left: 30%; }
+  60% { opacity: 1; }
+  74% { opacity: 1; left: 66%; }
+  80%, 100% { opacity: 0; left: 70%; }
+}
+.slash {
+  position: absolute;
+  right: 18%;
+  bottom: 26%;
+  width: 70px;
+  height: 70px;
+  opacity: 0;
+  z-index: 4;
+  pointer-events: none;
+  animation: slash 0.9s ease-out;
+}
+@keyframes slash {
+  0%, 68% { opacity: 0; transform: scale(0.6) rotate(-20deg); }
+  74% { opacity: 1; transform: scale(1.1) rotate(0); }
+  90%, 100% { opacity: 0; transform: scale(1.2) rotate(8deg); }
+}
+.dmg-num {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  font-weight: 700;
+  font-size: 18px;
+  color: #fff;
+  text-shadow: 0 2px 0 #000, 0 0 6px rgba(0, 0, 0, 0.8);
+  opacity: 0;
+  z-index: 5;
+  pointer-events: none;
+  animation: dmg-float 0.9s ease-out;
+}
+.dmg-num.crit {
+  color: #ffd56b;
+  font-size: 24px;
+}
+@keyframes dmg-float {
+  0%, 70% { opacity: 0; transform: translate(-50%, 0) scale(0.7); }
+  76% { opacity: 1; transform: translate(-50%, -6px) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -34px) scale(1); }
+}
+.arena-full {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translateX(-50%);
+  background: rgba(7, 9, 18, 0.85);
+  border: 1px solid var(--gold);
+  color: var(--gold);
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+  z-index: 6;
+}
+.power-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+}
+.power-num {
+  font-size: 26px;
+  color: var(--gold);
+}
+.power-detail .buff {
+  color: var(--jade);
+}
+.loot-row {
+  display: flex;
+  gap: 18px;
+  margin: 10px 0;
+}
+.boss-block {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.boss-block p {
+  margin: 0;
+}
+.rule-list {
+  margin: 0;
+  padding-left: 18px;
+}
+.rule-list li + li {
+  margin-top: 4px;
+}
+.battle-mini {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.battle-mini .chev {
+  font-size: 24px;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .monster-art,
+  .monster-art.boss .m-aura,
+  .m-flicker,
+  .m-glow {
+    animation: none;
+  }
+}
+.arena .scene-figure {
+  inset: 0;
+  left: 0;
+  bottom: 0;
+  transform: none;
+  line-height: normal;
+}

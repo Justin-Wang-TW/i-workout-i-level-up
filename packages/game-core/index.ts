@@ -12,3 +12,4 @@ export * from './nutrition.ts';
 export * from './events.ts';
 export * from './boss.ts';
 export * from './growth.ts';
+export * from './idle.ts';
