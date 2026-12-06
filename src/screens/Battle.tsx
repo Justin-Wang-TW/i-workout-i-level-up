@@ -92,7 +92,7 @@ function Arena({ height = 230, figure = 120 }: { height?: number; figure?: numbe
             </span>
           </div>
           <div className={`arena-player ${still ? '' : 'fighting'}`}>
-            <PlayerFigure player={player} realm={realm} size={figure} gear={inv.equipped} animate={!still} />
+            <PlayerFigure player={player} realm={realm} size={figure} gear={inv.equipped} animate={!still} pose="fight" />
           </div>
           {!still && (
             <>

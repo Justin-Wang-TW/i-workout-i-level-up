@@ -16,6 +16,7 @@ export function PlayerFigure({
   gear,
   animate = true,
   look: override,
+  pose = 'sit',
 }: {
   player: Pick<Player, 'avatar' | 'look'>;
   realm: RealmId;
@@ -24,8 +25,13 @@ export function PlayerFigure({
   animate?: boolean;
   /** 形象編輯時的預覽 */
   look?: Look;
+  /** fight：站立戰鬥（降妖）。寫意版沒有戰鬥姿勢，改用 Q 版 */
+  pose?: 'sit' | 'fight';
 }) {
   const look = override ?? lookOf(player);
+  if (pose === 'fight') {
+    return <Chibi look={look} avatar={player.avatar} realm={realm} size={size} gear={gear} animate={animate} pose="fight" showCompanion={false} />;
+  }
   if (look.style === 'classic') {
     return <Cultivator id={player.avatar} realm={realm} size={size} gear={gear} animate={animate} />;
   }

@@ -24,6 +24,7 @@ export function Chibi({
   animate = true,
   gear = {},
   showCompanion = true,
+  pose = 'sit',
 }: {
   look: Look;
   avatar: AvatarId;
@@ -32,7 +33,10 @@ export function Chibi({
   animate?: boolean;
   gear?: Partial<Record<GearSlot, string>>;
   showCompanion?: boolean;
+  /** sit：盤坐吐納；fight：站立持劍戰鬥（降妖用） */
+  pose?: 'sit' | 'fight';
 }) {
+  const fight = pose === 'fight';
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const on = animate && !reducedMotion();
   const a = (n: ReactNode) => (on ? n : null);
@@ -109,28 +113,62 @@ export function Chibi({
       )}
 
       {/* 本命法寶（築基起，依原本的修士類型） */}
-      {atLeast(realm, 'foundation') && <Treasure avatar={avatar} aura={aura} trim={trim} on={on} />}
+      {!fight && atLeast(realm, 'foundation') && <Treasure avatar={avatar} aura={aura} trim={trim} on={on} />}
 
-      {/* 蒲團 */}
-      <ellipse cx="100" cy="202" rx="62" ry="11" fill="#8a5a2b" />
-      <ellipse cx="100" cy="199" rx="58" ry="9" fill="#b07a3e" />
-      <path d="M48 199 q52 8 104 0" stroke="#d6a35d" strokeWidth="1.2" fill="none" opacity="0.7" />
+      {fight ? (
+        /* 站姿的影子 */
+        <ellipse cx="100" cy="212" rx="46" ry="6" fill="#000" opacity="0.25" />
+      ) : (
+        <>
+          {/* 蒲團 */}
+          <ellipse cx="100" cy="202" rx="62" ry="11" fill="#8a5a2b" />
+          <ellipse cx="100" cy="199" rx="58" ry="9" fill="#b07a3e" />
+          <path d="M48 199 q52 8 104 0" stroke="#d6a35d" strokeWidth="1.2" fill="none" opacity="0.7" />
+        </>
+      )}
 
       <g>
-        {a(<animateTransform attributeName="transform" type="translate" values="0 0;0 -2;0 0" dur="4s" repeatCount="indefinite" />)}
+        {fight
+          ? a(<animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="0.9s" repeatCount="indefinite" />)
+          : a(<animateTransform attributeName="transform" type="translate" values="0 0;0 -2;0 0" dur="4s" repeatCount="indefinite" />)}
 
         {/* 後髮 */}
         <HairBack style={look.hair} hair={hair} edge={hairEdge} on={on} />
 
+        {fight && (
+          <g>
+            {/* 站姿：弓步的雙腿、褲管與鞋 */}
+            <path d="M86 184 L74 206 L84 208 L95 188 Z" fill={robeDark} />
+            <path d="M114 184 L130 204 L121 209 L106 190 Z" fill={robeDark} />
+            <ellipse cx="77" cy="208" rx="10" ry="4.5" fill="#2a2233" />
+            <ellipse cx="128" cy="207" rx="10" ry="4.5" fill="#2a2233" />
+            {/* 衣襬 */}
+            <path d="M68 150 L132 150 L142 192 Q120 186 100 194 Q80 186 58 192 Z" fill={`url(#cr${uid})`} />
+            <path d="M100 160 L100 192" stroke={robeDark} strokeWidth="1.2" opacity="0.7" />
+          </g>
+        )}
+
+        {!fight && <>
         {/* 盤腿 */}
         <path d="M46 194 Q44 170 70 164 L130 164 Q156 170 154 194 Q100 206 46 194 Z" fill={robeDark} />
         <path d="M60 188 Q80 176 100 184 Q120 176 140 188" stroke={robe} strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.9" />
 
+        </>}
         {/* 身體 */}
         <path d="M76 124 Q100 116 124 124 L136 182 L64 182 Z" fill={`url(#cr${uid})`} />
         {/* 袖子 */}
-        <path d="M76 126 Q56 140 60 166 Q64 184 92 180 L96 170 Q76 166 80 146 Z" fill={robe} stroke={robeDark} strokeWidth="1" />
-        <path d="M124 126 Q144 140 140 166 Q136 184 108 180 L104 170 Q124 166 120 146 Z" fill={robe} stroke={robeDark} strokeWidth="1" />
+        {fight ? (
+          /* 左手在前護身 */
+          <g>
+            <path d="M78 126 Q56 132 52 154 Q56 162 66 158 Q68 144 84 140 Z" fill={robe} stroke={robeDark} strokeWidth="1" />
+            <circle cx="57" cy="159" r="5" fill={SKIN} stroke={SKIN_SHADE} strokeWidth="0.6" />
+          </g>
+        ) : (
+          <>
+            <path d="M76 126 Q56 140 60 166 Q64 184 92 180 L96 170 Q76 166 80 146 Z" fill={robe} stroke={robeDark} strokeWidth="1" />
+            <path d="M124 126 Q144 140 140 166 Q136 184 108 180 L104 170 Q124 166 120 146 Z" fill={robe} stroke={robeDark} strokeWidth="1" />
+          </>
+        )}
         {/* 交領 */}
         <path d="M86 122 L100 146 L114 122 Z" fill={trim} />
         <path d="M91 122 L100 138 L109 122 Z" fill="#fbf7ee" />
@@ -138,8 +176,12 @@ export function Chibi({
         <rect x="80" y="154" width="40" height="7" rx="2.5" fill={trim} />
         <path d="M100 161 L96 170 M100 161 L104 170" stroke={trim} strokeWidth="2" strokeLinecap="round" />
         {/* 結印 */}
-        <ellipse cx="100" cy="178" rx="12" ry="5.5" fill={SKIN} />
-        <circle cx="100" cy="174.5" r="2.4" fill={SKIN} stroke={SKIN_SHADE} strokeWidth="0.6" />
+        {!fight && (
+          <>
+            <ellipse cx="100" cy="178" rx="12" ry="5.5" fill={SKIN} />
+            <circle cx="100" cy="174.5" r="2.4" fill={SKIN} stroke={SKIN_SHADE} strokeWidth="0.6" />
+          </>
+        )}
 
         {/* 金丹以上：丹田金丹 */}
         {atLeast(realm, 'core') && (
@@ -154,8 +196,8 @@ export function Chibi({
         <ellipse cx="143" cy="88" rx="5" ry="7" fill={SKIN} />
         <ellipse cx="100" cy="80" rx="44" ry="41" fill={SKIN} />
 
-        {/* 表情 */}
-        <Face face={look.face} on={on} />
+        {/* 表情（戰鬥時睜眼） */}
+        <Face face={fight ? 'bright' : look.face} on={on} />
 
         {/* 前髮 */}
         <HairFront style={look.hair} hair={hair} edge={hairEdge} />
@@ -164,7 +206,26 @@ export function Chibi({
         <Ornament id={look.ornament} hasBun={hasBun} twin={look.hair === 'twin'} headTopY={headTopY} />
 
         {/* 法寶（頭、身、腰、足） */}
-        <ChibiGear gear={gear} headTopY={headTopY} on={on} />
+        <ChibiGear gear={gear} headTopY={headTopY} on={on} fight={fight} />
+
+        {/* 右手持兵器：蓄力、揮下、收招，和出招節奏同步 */}
+        {fight && (
+          <g>
+            {a(
+              <animateTransform
+                attributeName="transform"
+                type="rotate"
+                values="-20 122 128;-20 122 128;-55 122 128;75 122 128;35 122 128;-20 122 128"
+                keyTimes="0;0.45;0.6;0.72;0.86;1"
+                dur="0.9s"
+                repeatCount="indefinite"
+              />,
+            )}
+            <Weapon avatar={avatar} aura={aura} trim={trim} />
+            <path d="M120 124 Q146 128 152 146 Q150 156 142 154 Q138 140 118 138 Z" fill={robe} stroke={robeDark} strokeWidth="1" />
+            <circle cx="149" cy="151" r="5" fill={SKIN} stroke={SKIN_SHADE} strokeWidth="0.6" />
+          </g>
+        )}
       </g>
 
       {/* 法器 */}
@@ -315,6 +376,28 @@ function Ornament({ id, hasBun, twin, headTopY }: { id: Look['ornament']; hasBun
 }
 
 /** 本命法寶：劍、丹爐、符籙、金鐘 */
+/** 戰鬥時手上的兵器：符修拿符籙，其他修士拿劍 */
+function Weapon({ avatar, aura, trim }: { avatar: AvatarId; aura: string; trim: string }) {
+  if (avatar === 'talisman') {
+    return (
+      <g transform="translate(149 151) rotate(20)">
+        <rect x="-7" y="-36" width="14" height="30" rx="1" fill="#f2d16b" stroke={aura} strokeWidth="1.2" />
+        <path d="M0 -32 l-3 5 l6 3 l-6 3 l6 3 l-3 6" stroke="#c0392b" strokeWidth="1.4" fill="none" />
+        <circle cx="0" cy="-22" r="13" fill={aura} opacity="0.25" />
+      </g>
+    );
+  }
+  return (
+    <g transform="translate(149 151) rotate(30)">
+      <path d="M-3.2 -6 L-3.2 -60 L0 -70 L3.2 -60 L3.2 -6 Z" fill="#eef5fa" stroke={aura} strokeWidth="1.2" />
+      <path d="M0 -10 L0 -62" stroke="#fff" strokeWidth="0.8" opacity="0.8" />
+      <rect x="-10" y="-7" width="20" height="4" rx="1.5" fill={trim} />
+      <rect x="-2.2" y="-3" width="4.4" height="12" fill="#4a3b2a" />
+      <path d="M0 10 Q-6 18 2 24" stroke="#d6455d" strokeWidth="1.4" fill="none" />
+    </g>
+  );
+}
+
 function Treasure({ avatar, aura, trim, on }: { avatar: AvatarId; aura: string; trim: string; on: boolean }) {
   const float = (dur: string, dy = -6) =>
     on ? <animateTransform attributeName="transform" type="translate" values={`0 0;0 ${dy};0 0`} dur={dur} repeatCount="indefinite" /> : null;
@@ -368,7 +451,7 @@ function Treasure({ avatar, aura, trim, on }: { avatar: AvatarId; aura: string; 
   );
 }
 
-function ChibiGear({ gear, headTopY, on }: { gear: Partial<Record<GearSlot, string>>; headTopY: number; on: boolean }) {
+function ChibiGear({ gear, headTopY, on, fight = false }: { gear: Partial<Record<GearSlot, string>>; headTopY: number; on: boolean; fight?: boolean }) {
   const top = headTopY;
   return (
     <g>
@@ -458,11 +541,17 @@ function ChibiGear({ gear, headTopY, on }: { gear: Partial<Record<GearSlot, stri
         </g>
       )}
       {(gear.feet === 'cloud_boots' || gear.feet === 'flame_boots') &&
-        [
-          { x: 54, r: -14 },
-          { x: 146, r: 14 },
-        ].map((b) => (
-          <g key={b.x} transform={`translate(${b.x} 192) rotate(${b.r})`}>
+        (fight
+          ? [
+              { x: 78, y: 205, r: 0 },
+              { x: 128, y: 204, r: 0 },
+            ]
+          : [
+              { x: 54, y: 192, r: -14 },
+              { x: 146, y: 192, r: 14 },
+            ]
+        ).map((b) => (
+          <g key={b.x} transform={`translate(${b.x} ${b.y}) rotate(${b.r})`}>
             <path
               d="M-11 -3 Q-12 5 -4 6 L10 6 Q14 5 12 0 L6 -4 Z"
               fill={gear.feet === 'cloud_boots' ? '#e8f7ff' : '#c0392b'}
