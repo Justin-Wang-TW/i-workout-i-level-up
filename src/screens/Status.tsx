@@ -22,6 +22,7 @@ import { NutritionPanel } from './FoodLog.tsx';
 import { DailyLotPanel, JournalPanel } from './Spirit.tsx';
 import { Panel, ProgressBar } from '../components/ui.tsx';
 import { MealsPanel } from './Meals.tsx';
+import { BossMini, EventPanel } from './Season.tsx';
 import { useGame } from '../state/GameContext.tsx';
 import {
   addCup,
@@ -43,12 +44,14 @@ export function Status({
   onGoQuests,
   onGoPath,
   onGoLook,
+  onGoBoss,
 }: {
   onOpenWorkout: () => void;
   onOpenWalk: () => void;
   onGoQuests: () => void;
   onGoPath: () => void;
   onGoLook: () => void;
+  onGoBoss: () => void;
 }) {
   const { save, today, update, notify } = useGame();
   const player = save.player!;
@@ -193,6 +196,8 @@ export function Status({
         </button>
       )}
 
+      <EventPanel />
+
       <DailyLotPanel />
 
       {claimable > 0 && (
@@ -267,6 +272,8 @@ export function Status({
           手動記錄步數／運動
         </button>
       </Panel>
+
+      <BossMini onOpen={onGoBoss} />
 
       <JournalPanel />
     </div>

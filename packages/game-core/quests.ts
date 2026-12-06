@@ -34,6 +34,21 @@ export interface DayActivity {
   restTicketUsed: boolean;
   /** 按時用膳打卡時間（ISO）；只有時段內才寫得進來 */
   meals: Partial<Record<MealId, string>>;
+  /** 前一晚睡眠時數（v1.0 起；捷徑同步或手動） */
+  sleepHours?: number;
+  sleepSource?: DataSource | null;
+}
+
+export interface DailyQuestOptions {
+  /** 踏雲初行的個人步數目標（預設 4,000） */
+  stepGoal?: number;
+}
+
+/** 用步數推算的快走分鐘（沒有 Apple Watch 時，運動分鐘數永遠是 0） */
+export function estimatedBriskMinutes(steps: number): number {
+  const e = GAME_CONFIG.stepEstimate;
+  const min = Math.floor(Math.max(0, steps - e.baselineSteps) / e.stepsPerMinute);
+  return Math.min(e.maxMinutes, min);
 }
 
 export function emptyDay(day: DayKey): DayActivity {
@@ -60,6 +75,8 @@ export interface QuestStatus<Def> {
   manualOnly: boolean;
   /** 套用手動折扣後、尚未套用連續加成的 XP */
   baseXp: number;
+  /** 以步數推算完成（沒有實際的運動紀錄） */
+  estimated?: boolean;
 }
 
 function withManual(xp: number, manualOnly: boolean): number {
@@ -91,6 +108,7 @@ export function longestWalkRunKm(workouts: Workout[]): number {
 export function evaluateDailyQuests(
   day: DayActivity,
   waterGoalMl: number,
+  opts: DailyQuestOptions = {},
 ): QuestStatus<DailyQuestDef>[] {
   const s = GAME_CONFIG.sweat;
   const stepsManual = day.stepsSource === 'manual';
@@ -110,10 +128,11 @@ export function evaluateDailyQuests(
       }
       case 'steps_4000':
       case 'steps_8000': {
-        const target = def.code === 'steps_4000' ? 4000 : s.steps;
+        const personal = def.code === 'steps_4000';
+        const target = personal ? (opts.stepGoal ?? GAME_CONFIG.adaptiveSteps.start) : s.steps;
         const completed = day.steps >= target;
         return {
-          def,
+          def: personal ? { ...def, description: `單日累積 ${target.toLocaleString('en-US')} 步（個人目標）` } : def,
           current: day.steps,
           target,
           unit: '步',
@@ -124,14 +143,32 @@ export function evaluateDailyQuests(
       }
       case 'exercise_30': {
         const r = bestMeeting(day.workouts, (w) => w.durationMin >= s.exerciseMinutes);
+        const est = estimatedBriskMinutes(day.steps);
+        const byEstimate = !r.met && est >= s.exerciseMinutes;
+        const manualOnly = r.met ? r.manualOnly : byEstimate && stepsManual;
         return {
           def,
-          current: longestWorkoutMin(day.workouts),
+          current: Math.max(longestWorkoutMin(day.workouts), est),
           target: s.exerciseMinutes,
           unit: '分鐘',
-          completed: r.met,
-          manualOnly: r.manualOnly,
-          baseXp: withManual(def.xp, r.manualOnly),
+          completed: r.met || byEstimate,
+          manualOnly,
+          baseXp: withManual(def.xp, manualOnly),
+          estimated: byEstimate,
+        };
+      }
+      case 'sleep_7': {
+        const h = day.sleepHours ?? 0;
+        const completed = h >= GAME_CONFIG.sleep.goalHours;
+        const manual = completed && day.sleepSource === 'manual';
+        return {
+          def,
+          current: Math.round(h * 10) / 10,
+          target: GAME_CONFIG.sleep.goalHours,
+          unit: '小時',
+          completed,
+          manualOnly: manual,
+          baseXp: withManual(def.xp, manual),
         };
       }
       case 'meal_breakfast':

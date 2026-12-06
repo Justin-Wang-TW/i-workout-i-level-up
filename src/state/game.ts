@@ -55,6 +55,8 @@ export function toActivity(save: SaveData, day: DayKey): DayActivity {
     bodyweightDone: log.bodyweightDone,
     restTicketUsed: log.restTicketUsed,
     meals: log.meals ?? {},
+    sleepHours: log.sleepHours,
+    sleepSource: log.sleepSource ?? null,
   };
 }
 
@@ -94,9 +96,13 @@ export function isClaimed(save: SaveData, ref: string): boolean {
 export const dailyRef = (code: DailyQuestCode, day: DayKey) => `${code}@${day}`;
 export const weeklyRef = (code: WeeklyQuestCode, weekStart: DayKey) => `${code}@${weekStart}`;
 
+export function stepGoalOf(save: SaveData): number {
+  return save.player?.stepGoal ?? GAME_CONFIG.adaptiveSteps.start;
+}
+
 export function dailyStatus(save: SaveData, day: DayKey) {
   const goal = save.player?.waterGoalMl ?? GAME_CONFIG.water.defaultGoalMl;
-  return evaluateDailyQuests(toActivity(save, day), goal).map((q) => ({
+  return evaluateDailyQuests(toActivity(save, day), goal, { stepGoal: stepGoalOf(save) }).map((q) => ({
     ...q,
     ref: dailyRef(q.def.code, day),
     claimed: isClaimed(save, dailyRef(q.def.code, day)),
@@ -174,6 +180,15 @@ export function setManualSteps(save: SaveData, day: DayKey, steps: number): Save
     // 已有捷徑同步的步數時，不讓手動輸入覆蓋
     if (log.stepsSource === 'shortcut') return log;
     return { ...log, steps: value, stepsSource: value > 0 ? 'manual' : null };
+  });
+}
+
+/** 手動記錄前一晚睡眠（已有捷徑同步的資料時不覆蓋） */
+export function setManualSleep(save: SaveData, day: DayKey, hours: number): SaveData {
+  const v = Math.max(0, Math.min(GAME_CONFIG.sleep.maxHours, Math.round(hours * 10) / 10));
+  return withDay(save, day, (log) => {
+    if (log.sleepSource === 'shortcut') return log;
+    return { ...log, sleepHours: v, sleepSource: v > 0 ? 'manual' : null };
   });
 }
 
@@ -360,14 +375,23 @@ export function applyCloudHealth(save: SaveData, daily: CloudDailyRow[], workout
         source: w.manual ? 'manual' : 'shortcut',
         synced: true,
       }));
+    const sleep = row && row.sleep_hours != null && Number(row.sleep_hours) > 0 ? Number(row.sleep_hours) : null;
     next = withDay(next, day, (log) => ({
       ...log,
       ...(row ? { steps: Number(row.steps), stepsSource: 'shortcut' as const } : {}),
+      ...(sleep !== null ? { sleepHours: sleep, sleepSource: 'shortcut' as const } : {}),
       workouts: [...log.workouts.filter((w) => !w.synced), ...synced],
     }));
   }
   const latest = daily.reduce<string | undefined>((m, d) => (!m || d.received_at > m ? d.received_at : m), save.cloud?.lastReceivedAt);
-  next = setCloudState(next, { lastFetchAt: new Date().toISOString(), lastReceivedAt: latest });
+  const receivedByDay: Record<string, string> = {};
+  for (const d of daily) receivedByDay[d.date] = d.received_at;
+  next = setCloudState(next, {
+    lastFetchAt: new Date().toISOString(),
+    lastReceivedAt: latest,
+    syncedDays: daily.map((d) => d.date),
+    receivedByDay,
+  });
   return next;
 }
 
@@ -401,13 +425,18 @@ const STORAGE_KEY = 'iwlu-save-v1';
 export function loadSave(): SaveData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { version: 1, player: null, days: {}, ledger: [], lastSeenLevel: 1 };
+    if (!raw) return ensureDeviceId({ version: 1, player: null, days: {}, ledger: [], lastSeenLevel: 1 });
     const data = JSON.parse(raw) as SaveData;
     if (data.version !== 1) throw new Error('unknown version');
-    return migrate(data);
+    return ensureDeviceId(migrate(data));
   } catch {
-    return { version: 1, player: null, days: {}, ledger: [], lastSeenLevel: 1 };
+    return ensureDeviceId({ version: 1, player: null, days: {}, ledger: [], lastSeenLevel: 1 });
   }
+}
+
+export function ensureDeviceId(save: SaveData): SaveData {
+  if (save.deviceId) return save;
+  return { ...save, deviceId: `dev-${newId()}` };
 }
 
 export function persistSave(save: SaveData): void {

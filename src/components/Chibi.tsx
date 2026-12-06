@@ -398,6 +398,34 @@ function ChibiGear({ gear, headTopY, on }: { gear: Partial<Record<GearSlot, stri
           ))}
         </g>
       )}
+      {gear.robe === 'python_scale' && (
+        <g fill="#e0563b" stroke="#7a1f10" strokeWidth="0.6" opacity="0.85">
+          {[
+            [80, 140], [92, 136], [108, 136], [120, 140], [74, 156], [86, 152], [114, 152], [126, 156], [70, 172], [130, 172],
+          ].map(([x, y], i) => (
+            <path key={i} d="M-5 0 Q0 -7 5 0 Q0 4 -5 0Z" transform={`translate(${x} ${y})`} />
+          ))}
+        </g>
+      )}
+      {gear.robe === 'fox_robe' && (
+        <g>
+          <path d="M74 126 Q86 136 100 132 Q114 136 126 126 Q122 140 100 142 Q78 140 74 126Z" fill="#fbe3ea" stroke="#f28fb1" strokeWidth="0.9" />
+          <path d="M66 186 q6 -8 12 0 M122 186 q6 -8 12 0" stroke="#f7b6cb" strokeWidth="1.4" fill="none" />
+        </g>
+      )}
+      {gear.head === 'wolf_crown' && (
+        <g transform={`translate(0 ${top - 24})`}>
+          <path d="M86 36 L84 18 L94 28 Z M114 36 L116 18 L106 28 Z" fill="#bfe6ff" stroke="#5c8fb3" strokeWidth="0.8" />
+          <path d="M88 35 Q100 28 112 35" stroke="#7fc8f0" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+        </g>
+      )}
+      {gear.waist === 'night_charm' && (
+        <g>
+          <line x1="110" y1="161" x2="110" y2="166" stroke="#c9a85c" strokeWidth="1" />
+          <rect x="105" y="166" width="10" height="14" rx="1.5" fill="#f3e6b8" stroke="#b9a3ff" strokeWidth="0.9" />
+          <text x="110" y="176" fontSize="6" textAnchor="middle" fill="#7a5cc7">明</text>
+        </g>
+      )}
       {gear.head === 'jade_pin' && (
         <g>
           <line x1="84" y1={top + 2} x2="118" y2={top + 10} stroke="#5fd4b0" strokeWidth="2.6" strokeLinecap="round" />
@@ -459,6 +487,26 @@ function ChibiRelic({ gear, on }: { gear: Partial<Record<GearSlot, string>>; on:
           <rect x="-4.5" y="4" width="9" height="2.4" fill="#a8432f" />
           <text x="0" y="16" fontSize="6" textAnchor="middle" fill="#fff3c8">福</text>
         </g>
+      </g>
+    );
+  }
+  if (gear.relic === 'thunder_horn') {
+    return (
+      <g>
+        {float}
+        <g transform="translate(30 44) rotate(-20)">
+          <path d="M-10 8 Q-4 -10 10 -12 Q2 -4 2 10 Z" fill="#f2c94c" stroke="#a8842a" strokeWidth="0.9" />
+          <path d="M-2 -4 L2 0 L-1 1 L3 6" stroke="#fff6c8" strokeWidth="1" fill="none" />
+        </g>
+      </g>
+    );
+  }
+  if (gear.relic === 'dragon_pearl') {
+    return (
+      <g>
+        {float}
+        <circle cx="30" cy="44" r="8" fill="#4f8fb3" stroke="#bfe6ff" strokeWidth="1" opacity="0.95" />
+        <circle cx="27" cy="41" r="2.4" fill="#e8f7ff" opacity="0.8" />
       </g>
     );
   }

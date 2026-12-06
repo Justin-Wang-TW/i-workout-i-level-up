@@ -1,12 +1,15 @@
-# 部署捷徑同步用的 Supabase Edge Functions
-# 需要：Variables › SUPABASE_PROJECT_REF、Secrets › SUPABASE_ACCESS_TOKEN（見 README「啟用 iPhone 捷徑同步」）
-name: Deploy Supabase functions
+# 部署 Supabase：資料表更新（migrations）＋ Edge Functions
+# 需要（只要設定一次）：
+#   Settings › Secrets and variables › Actions
+#   - Secrets   › SUPABASE_ACCESS_TOKEN（supabase.com › Account › Access Tokens 產生）
+#   - Variables › SUPABASE_PROJECT_REF ＝ mkpiijqcwfjazdxxqbti
+name: Deploy Supabase
 
 on:
   push:
     branches: [main]
     paths:
-      - 'supabase/functions/**'
+      - 'supabase/**'
   workflow_dispatch:
 
 jobs:
@@ -21,9 +24,28 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+      # 0001、0002 是最早在 SQL Editor 手動執行過的；0003 起的檔案都可以重複執行
+      - name: 更新資料表（0003 起的 migrations）
+        run: |
+          for f in $(ls supabase/migrations/*.sql | sort); do
+            n=$(basename "$f" | cut -c1-4)
+            if [ "$n" -lt 3 ]; then continue; fi
+            echo "▶ $f"
+            jq -Rs '{query: .}' "$f" > /tmp/q.json
+            code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X POST \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' --data @/tmp/q.json)
+            cat /tmp/out.json; echo
+            if [ "$code" -ge 300 ]; then echo "::error::$f 失敗（HTTP $code）"; exit 1; fi
+          done
       - name: 部署 sync-health（捷徑呼叫，用同步金鑰驗證）
         run: supabase functions deploy sync-health --project-ref "$PROJECT_REF" --no-verify-jwt
       - name: 部署 create-sync-token（網頁產生金鑰）
         run: supabase functions deploy create-sync-token --project-ref "$PROJECT_REF" --no-verify-jwt
       - name: 部署 analyze-meal（餐點照片 AI 估算）
         run: supabase functions deploy analyze-meal --project-ref "$PROJECT_REF" --no-verify-jwt
+      - name: 部署 push（推播提醒）
+        run: supabase functions deploy push --project-ref "$PROJECT_REF" --no-verify-jwt
+      - name: 確認推播函式可用
+        run: curl -sS "https://$PROJECT_REF.supabase.co/functions/v1/push" | head -c 300

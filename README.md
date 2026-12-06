@@ -4,7 +4,34 @@
 
 完整規格請看 [docs/SRS.md](docs/SRS.md)。
 
-## 目前版本 v0.9 修行版
+## v1.0 新增
+
+| 功能 | 說明 |
+| --- | --- |
+| 雲端存檔 | 存檔有變動 15 秒後自動備份到 Supabase；綁定 Email＋密碼後可換手機登入接回修為；兩支手機都有存檔時會詢問以哪支為準 |
+| 傳音提醒（推播） | 喝水（自訂時間）、三餐時段、19:00 未收到捷徑資料、歷練歸來、週日首領未除；已做完的不再提醒。iPhone 需 iOS 16.4 以上、從主畫面圖示開啟 |
+| 靈脈健檢 | 設定頁顯示近 7 天同步紀錄、最後收到時間、欄位對應異常與缺漏日期 |
+| 步數推算運動分鐘 | 沒有 Apple Watch 時，超過 5,000 步後每 100 步算 1 分鐘快走（8,000 步 ≈ 30 分鐘），可完成「兩刻苦修」 |
+| 秘境首領 | 每週一隻原創妖獸，用一週的步數、喝水、淬體、運動、用膳、入定打倒；首次擊敗掉落專屬法寶 |
+| 修行報告 | 紀錄頁的週報、月報、年度修行錄，與上一期比較 |
+| 子午入定 | 新每日功課：前一晚睡滿 7 小時（捷徑可選擇同步睡眠，或手動記錄） |
+| 節氣與節日 | 二十四節氣與春節、元宵、端午、七夕、中秋、重陽、除夕當天的限定功課與印記收集 |
+| 自動調整目標 | 「踏雲初行」改為個人步數目標，每週一依上週達標天數自動 ±500 步 |
+
+### v1.0 的一次性雲端更新
+
+雲端存檔、推播、睡眠需要更新 Supabase（新資料表與 push 函式）。設定一次之後，每次推送到 `main` 都會自動部署：
+
+1. supabase.com › 右上頭像 › Account preferences › **Access Tokens** › Generate new token，複製產生的權杖。
+2. GitHub 儲存庫 › Settings › Secrets and variables › Actions：
+   - **Secrets** › New repository secret：名稱 `SUPABASE_ACCESS_TOKEN`，值貼上權杖。
+   - **Variables** › New repository variable：名稱 `SUPABASE_PROJECT_REF`，值 `mkpiijqcwfjazdxxqbti`。
+3. Actions › **Deploy Supabase** › Run workflow，等綠色勾勾。
+4. （建議）Supabase › Authentication › URL Configuration › Site URL 改成 `https://justin-wang-tw.github.io/i-workout-i-level-up/`，Email 驗證信的連結才會回到遊戲。
+
+還沒做這一步時，遊戲照常可玩，設定頁會顯示「雲端存檔還沒啟用」，資料仍在手機裡。
+
+## v0.9 修行版
 
 | 功能 | 狀態 |
 | --- | --- |

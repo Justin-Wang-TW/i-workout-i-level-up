@@ -79,11 +79,16 @@ function toSession(r: AuthResponse): Session {
 }
 
 async function authPost(path: string, body: unknown): Promise<AuthResponse> {
-  const res = await fetch(`${URL_}/auth/v1/${path}`, {
-    method: 'POST',
-    headers: { apikey: KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${URL_}/auth/v1/${path}`, {
+      method: 'POST',
+      headers: { apikey: KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error('連不上雲端，請確認網路後再試');
+  }
   const data = (await res.json().catch(() => ({}))) as AuthResponse;
   if (!res.ok) {
     const text = data.msg || data.error_description || data.message || `HTTP ${res.status}`;
@@ -124,10 +129,14 @@ export function resetSession(): void {
 
 async function authed(path: string, init: RequestInit = {}): Promise<Response> {
   const s = await ensureSession();
-  return fetch(`${URL_}${path}`, {
-    ...init,
-    headers: { apikey: KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
-  });
+  try {
+    return await fetch(`${URL_}${path}`, {
+      ...init,
+      headers: { apikey: KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+    });
+  } catch {
+    throw new Error('連不上雲端，請確認網路後再試');
+  }
 }
 
 /** 產生新的同步金鑰（舊的會失效）。金鑰只會顯示這一次 */
@@ -144,6 +153,8 @@ export interface CloudDailyRow {
   walk_run_km: number;
   exercise_min: number;
   received_at: string;
+  /** v1.0 起；資料表還沒更新時沒有這欄 */
+  sleep_hours?: number | null;
 }
 
 export interface CloudWorkoutRow {
@@ -157,10 +168,13 @@ export interface CloudWorkoutRow {
 
 /** 讀取某日之後的同步資料（Row Level Security 保證只拿到自己的） */
 export async function fetchHealth(fromDay: string): Promise<{ daily: CloudDailyRow[]; workouts: CloudWorkoutRow[] }> {
-  const [d, w] = await Promise.all([
-    authed(`/rest/v1/daily_health?select=date,steps,walk_run_km,exercise_min,received_at&date=gte.${fromDay}&order=date.asc`),
+  const cols = 'date,steps,walk_run_km,exercise_min,received_at';
+  let [d, w] = await Promise.all([
+    authed(`/rest/v1/daily_health?select=${cols},sleep_hours&date=gte.${fromDay}&order=date.asc`),
     authed(`/rest/v1/workouts?select=day,start_at,type,duration_min,distance_km,manual&day=gte.${fromDay}&order=start_at.asc`),
   ]);
+  // 雲端資料表還沒有睡眠欄位（尚未執行 v1.0 更新）時，改用舊欄位
+  if (d.status === 400) d = await authed(`/rest/v1/daily_health?select=${cols}&date=gte.${fromDay}&order=date.asc`);
   if (!d.ok || !w.ok) throw new Error(`讀取同步資料失敗（HTTP ${d.ok ? w.status : d.status}）`);
   return { daily: (await d.json()) as CloudDailyRow[], workouts: (await w.json()) as CloudWorkoutRow[] };
 }
@@ -190,4 +204,150 @@ export async function analyzeMeal(imageBase64: string, mediaType: string, mode: 
   if (res.status === 404) return { ok: false, code: 'no_ai', error: 'AI 辨識功能尚未啟用' };
   if (!res.ok || !data.ok) return { ok: false, code: data.code ?? 'error', error: data.error || `辨識失敗（HTTP ${res.status}）` };
   return data;
+}
+
+// ───────── 雲端存檔與帳號（v1.0 起） ─────────
+
+/** 雲端資料表還沒建立（v1.0 的雲端更新尚未執行） */
+export class CloudNotReadyError extends Error {
+  constructor() {
+    super('雲端存檔尚未啟用（需要先執行一次雲端更新）');
+  }
+}
+
+async function failText(res: Response): Promise<string> {
+  const data = (await res.json().catch(() => ({}))) as { message?: string; msg?: string; error_description?: string; code?: string };
+  return data.msg || data.message || data.error_description || `HTTP ${res.status}`;
+}
+
+function notReady(res: Response, text: string): boolean {
+  return res.status === 404 || /PGRST20|42P01|does not exist|schema cache/i.test(text);
+}
+
+export interface CloudSaveMeta {
+  updated_at: string;
+  device_id: string | null;
+}
+
+/** 只讀雲端存檔的時間與裝置（不下載整份） */
+export async function fetchSaveMeta(): Promise<CloudSaveMeta | null> {
+  const res = await authed('/rest/v1/saves?select=updated_at,device_id');
+  if (!res.ok) {
+    const t = await failText(res);
+    if (notReady(res, t)) throw new CloudNotReadyError();
+    throw new Error(`讀取雲端存檔失敗：${t}`);
+  }
+  const rows = (await res.json()) as CloudSaveMeta[];
+  return rows[0] ?? null;
+}
+
+export async function fetchCloudSave<T>(): Promise<{ data: T; updated_at: string; device_id: string | null } | null> {
+  const res = await authed('/rest/v1/saves?select=data,updated_at,device_id');
+  if (!res.ok) {
+    const t = await failText(res);
+    if (notReady(res, t)) throw new CloudNotReadyError();
+    throw new Error(`讀取雲端存檔失敗：${t}`);
+  }
+  const rows = (await res.json()) as { data: T; updated_at: string; device_id: string | null }[];
+  return rows[0] ?? null;
+}
+
+/** 上傳整份存檔，回傳雲端記錄的更新時間 */
+export async function pushCloudSave(data: unknown, deviceId: string): Promise<string> {
+  const s = await ensureSession();
+  const updated_at = new Date().toISOString();
+  const res = await authed('/rest/v1/saves?on_conflict=user_id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ user_id: s.user_id, data, device_id: deviceId, updated_at }),
+  });
+  if (!res.ok) {
+    const t = await failText(res);
+    if (notReady(res, t)) throw new CloudNotReadyError();
+    throw new Error(`雲端備份失敗：${t}`);
+  }
+  return updated_at;
+}
+
+export interface CloudUser {
+  id: string;
+  email: string | null;
+  /** 正在驗證中的新 Email */
+  newEmail: string | null;
+  confirmed: boolean;
+  anonymous: boolean;
+}
+
+export async function fetchUser(): Promise<CloudUser> {
+  const res = await authed('/auth/v1/user');
+  if (!res.ok) throw new Error(await failText(res));
+  const u = (await res.json()) as { id: string; email?: string; new_email?: string; email_confirmed_at?: string | null; is_anonymous?: boolean };
+  return {
+    id: u.id,
+    email: u.email || null,
+    newEmail: u.new_email || null,
+    confirmed: !!u.email_confirmed_at,
+    anonymous: !!u.is_anonymous,
+  };
+}
+
+function siteUrl(): string {
+  return `${location.origin}${location.pathname}`;
+}
+
+/** 綁定 Email：雲端會寄一封驗證信，點信裡的連結就完成 */
+export async function requestEmailBind(email: string): Promise<void> {
+  await ensureSession();
+  const res = await authed(`/auth/v1/user?redirect_to=${encodeURIComponent(siteUrl())}`, {
+    method: 'PUT',
+    body: JSON.stringify({ email: email.trim() }),
+  });
+  if (!res.ok) {
+    const t = await failText(res);
+    if (/already been registered|already registered|exists/i.test(t)) throw new Error('這個 Email 已經綁定別的帳號。如果是你自己的，請改用「用 Email 登入」');
+    if (/rate limit/i.test(t)) throw new Error('寄信太頻繁，請一小時後再試');
+    throw new Error(t);
+  }
+}
+
+/** Email 驗證完成後設定密碼（之後在其他手機用 Email＋密碼登入） */
+export async function setPassword(password: string): Promise<void> {
+  const res = await authed('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password }) });
+  if (!res.ok) {
+    const t = await failText(res);
+    if (/weak|least|short/i.test(t)) throw new Error('密碼太短，至少要 8 個字元');
+    throw new Error(t);
+  }
+}
+
+/** 在新手機用 Email＋密碼登入（會取代這支手機目前的雲端身分） */
+export async function signInWithPassword(email: string, password: string): Promise<void> {
+  const r = await authPost('token?grant_type=password', { email: email.trim(), password });
+  saveSession(toSession(r));
+}
+
+/** 寄送重設密碼信 */
+export async function sendPasswordReset(email: string): Promise<void> {
+  await authPost(`recover?redirect_to=${encodeURIComponent(siteUrl())}`, { email: email.trim() });
+}
+
+// ───────── 推播提醒（v1.0 起） ─────────
+
+export function pushEndpointUrl(): string {
+  return `${URL_}/functions/v1/push`;
+}
+
+export async function fetchVapidKey(): Promise<string> {
+  const res = await fetch(pushEndpointUrl(), { headers: { apikey: KEY } });
+  const data = (await res.json().catch(() => ({}))) as { publicKey?: string; error?: string };
+  if (res.status === 404) throw new CloudNotReadyError();
+  if (!res.ok || !data.publicKey) throw new Error(data.error || `取得推播金鑰失敗（HTTP ${res.status}）`);
+  return data.publicKey;
+}
+
+export async function pushCall(body: Record<string, unknown>): Promise<void> {
+  const res = await authed('/functions/v1/push', { method: 'POST', body: JSON.stringify(body) });
+  if (res.status === 404 && !body.endpoint) throw new CloudNotReadyError();
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+  if (!res.ok || !data.ok) throw new Error(data.error || `推播設定失敗（HTTP ${res.status}）`);
 }

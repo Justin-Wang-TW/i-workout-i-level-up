@@ -9,6 +9,8 @@ import { useGame } from '../state/GameContext.tsx';
 import { parseImport, updatePlayer } from '../state/game.ts';
 import { RestPanel } from './Rest.tsx';
 import { EMPTY_SAVE } from '../state/types.ts';
+import { CloudSavePanel, RemindersPanel, SyncHealthPanel } from './CloudPanels.tsx';
+import { StepGoalField } from './Season.tsx';
 
 export function Settings() {
   const { save, today, update, replace, notify } = useGame();
@@ -108,16 +110,23 @@ export function Settings() {
             ))}
           </div>
         </div>
+        <StepGoalField />
       </Panel>
 
+      <CloudSavePanel />
+
+      <RemindersPanel />
+
       <RestPanel />
+
+      <SyncHealthPanel />
 
       <ShortcutLink />
 
       <Panel title="資料">
-        <p className="hint">目前資料只存在這支手機的瀏覽器。清除 Safari 網站資料會一併刪除，建議偶爾備份。</p>
+        <p className="hint">存檔放在這支手機，開啟「雲端存檔」時也會自動備份到雲端。這裡可以另外複製一份文字存檔自己保管。</p>
         <button className="btn btn-ghost btn-block" onClick={exportData}>
-          備份（複製存檔）
+          複製存檔（文字）
         </button>
         <label className="field">
           <span>還原：貼上存檔內容</span>
@@ -131,7 +140,7 @@ export function Settings() {
         </button>
       </Panel>
 
-      <p className="footer-note">我運動，我升級 v0.6 修仙版・人物與介面為原創設計</p>
+      <p className="footer-note">我運動，我升級 v1.0 修仙版・人物與介面為原創設計</p>
     </div>
   );
 }

@@ -52,7 +52,8 @@ export type DailyQuestCode =
   | 'bodyweight'
   | 'meal_breakfast'
   | 'meal_lunch'
-  | 'meal_dinner';
+  | 'meal_dinner'
+  | 'sleep_7';
 
 export type MealId = 'breakfast' | 'lunch' | 'dinner';
 
@@ -109,6 +110,18 @@ export const GAME_CONFIG = {
     { id: 'lunch', name: '午膳', start: '11:30', end: '12:30', quest: 'meal_lunch' },
     { id: 'dinner', name: '晚膳', start: '18:00', end: '19:00', quest: 'meal_dinner' },
   ] as MealDef[],
+  /**
+   * 沒有 Apple Watch 時用步數推算「快走分鐘」（v1.0 起）：
+   * 扣掉日常走動的基準步數後，每 stepsPerMinute 步算 1 分鐘。8,000 步 ≈ 30 分鐘。
+   */
+  stepEstimate: { baselineSteps: 5000, stepsPerMinute: 100, maxMinutes: 120 },
+
+  /** 子午入定：前一晚睡滿幾小時（v1.0 起） */
+  sleep: { goalHours: 7, maxHours: 16 },
+
+  /** 踏雲初行的個人步數目標，每週依達標天數自動調整（v1.0 起） */
+  adaptiveSteps: { start: 4000, min: 3000, max: 12000, step: 500, raiseIfDays: 6, lowerIfDays: 2 },
+
   /** 手動輸入的步數與運動，XP 打幾折 */
   manualMultiplier: 0.5,
 
@@ -177,6 +190,13 @@ export const GAME_CONFIG = {
       description: '18:00–19:00 按時吃晚餐',
       xp: 10,
       attribute: 'vit',
+    },
+    {
+      code: 'sleep_7',
+      name: '子午入定',
+      description: '前一晚睡滿 7 小時',
+      xp: 20,
+      attribute: 'sen',
     },
   ] as DailyQuestDef[],
 

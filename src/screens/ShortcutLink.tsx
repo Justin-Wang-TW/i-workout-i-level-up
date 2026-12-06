@@ -79,6 +79,10 @@ export function ShortcutGuide() {
         </li>
         <li>重複上一步：類型「步行 + 跑步距離」（單位公里），結果命名「距離」；類型「運動時間」，結果命名「運動分鐘」。</li>
         <li>
+          （選用，v1.0 起）睡眠：加入「尋找健康樣本」類型「<strong>睡眠分析</strong>」，條件「開始日期」「在過去 1 天內」、「值」「是」「睡著」（沒有這個選項就略過）；再加入「
+          <strong>取得健康樣本的詳細資訊</strong>」選「<strong>時間長度</strong>」，接著「計算統計資料」選「總和」，結果命名「睡眠」。單位是秒、分鐘或小時都可以，伺服器會自動換算。
+        </li>
+        <li>
           加入「<strong>取得 URL 的內容</strong>」（Get Contents of URL），點「顯示更多」：
           <ul>
             <li>URL：貼上下方「同步網址」</li>
@@ -88,7 +92,7 @@ export function ShortcutGuide() {
             </li>
             <li>
               要求本文：JSON，新增 3 個「數字」欄位：<code>steps</code> ＝ 步數、<code>walkRunKm</code> ＝ 距離、
-              <code>exerciseMin</code> ＝ 運動分鐘
+              <code>exerciseMin</code> ＝ 運動分鐘。有做睡眠那一步的話，再加 <code>sleepHours</code> ＝ 睡眠
             </li>
           </ul>
         </li>

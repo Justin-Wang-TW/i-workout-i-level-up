@@ -17,6 +17,8 @@ import { startPath } from '../state/cultivation.ts';
 import { createPlayer } from '../state/game.ts';
 import type { AvatarId } from '../state/types.ts';
 import { RootQuiz } from './RootQuiz.tsx';
+import { LoginRestore } from './CloudPanels.tsx';
+import { isCloudConfigured } from '../cloud/cloud.ts';
 
 const DIFFICULTY_HINT: Record<Difficulty, string> = {
   beginner: '凡人體質',
@@ -70,6 +72,12 @@ export function Onboarding() {
           <button className="btn btn-primary btn-block" onClick={() => setStep(1)}>
             踏入仙途
           </button>
+          {isCloudConfigured() && (
+            <details className="guide restore-guide">
+              <summary>已有存檔？用 Email 登入接回修為</summary>
+              <LoginRestore compact />
+            </details>
+          )}
         </div>
       </div>
     );

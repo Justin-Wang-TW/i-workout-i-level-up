@@ -34,6 +34,10 @@ export interface Player {
   root?: RootId;
   /** 外觀：Q版或寫意、髮型、衣色、場景…（v0.9 起） */
   look?: Look;
+  /** 踏雲初行的個人步數目標（v1.0 起，每週自動調整） */
+  stepGoal?: number;
+  /** 上次評估步數目標的那週（星期一） */
+  stepGoalWeek?: DayKey;
 }
 
 export interface Cup {
@@ -59,6 +63,9 @@ export interface DayLog {
   celebrated?: boolean;
   /** 今日已服用的丹藥 */
   pillTaken?: PillId;
+  /** 前一晚睡眠時數（v1.0 起） */
+  sleepHours?: number;
+  sleepSource?: DataSource | null;
 }
 
 /** GPS 行功軌跡（只存在本機） */
@@ -113,7 +120,46 @@ export interface SaveData {
   food?: FoodEntry[];
   /** 閉關暫停期間（v0.8 起） */
   pauses?: PauseRange[];
+  /** 雲端存檔（v1.0 起） */
+  backup?: BackupState;
+  /** 推播提醒（v1.0 起） */
+  reminders?: ReminderPrefs;
+  /** 這個裝置的識別碼，用來判斷雲端存檔是不是別台手機寫的 */
+  deviceId?: string;
+  /** 存檔最後修改時間 */
+  savedAt?: string;
 }
+
+export interface BackupState {
+  /** 自動備份到雲端 */
+  enabled: boolean;
+  lastPushAt?: string;
+  /** 雲端存檔的更新時間（上次推送或拉取時看到的） */
+  cloudUpdatedAt?: string;
+  /** 已綁定的 Email（綁定後可在其他手機登入） */
+  email?: string;
+}
+
+export interface ReminderPrefs {
+  enabled: boolean;
+  water: boolean;
+  /** 喝水提醒時間（HH:MM） */
+  waterTimes: string[];
+  meals: boolean;
+  sync: boolean;
+  expedition: boolean;
+  boss: boolean;
+}
+
+export const DEFAULT_REMINDERS: ReminderPrefs = {
+  enabled: false,
+  water: true,
+  waterTimes: ['10:00', '14:00', '16:30'],
+  meals: true,
+  sync: true,
+  expedition: true,
+  boss: true,
+};
 
 export interface PathState {
   /** 這一輪的起始日 */
@@ -187,6 +233,10 @@ export interface CloudState {
   lastFetchAt?: string;
   /** 雲端最近一筆捷徑資料的接收時間 */
   lastReceivedAt?: string;
+  /** 最近 8 天中，雲端有捷徑資料的日期（同步健檢用） */
+  syncedDays?: string[];
+  /** 每天的接收時間（同步健檢用） */
+  receivedByDay?: Record<string, string>;
 }
 
 export const EMPTY_SAVE: SaveData = {

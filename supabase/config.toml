@@ -13,3 +13,7 @@ verify_jwt = false
 # 餐點照片 AI 估算：函式內自行驗證登入者
 [functions.analyze-meal]
 verify_jwt = false
+
+# 推播提醒：GET 公開金鑰、tick 用排程密碼、其他動作在函式內驗證登入者
+[functions.push]
+verify_jwt = false

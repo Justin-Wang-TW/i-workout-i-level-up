@@ -311,6 +311,7 @@ export function buyGear(save: SaveData, id: string): { save: SaveData; error?: s
   const inv = getInv(save);
   if (!g) return { save, error: '查無此法寶' };
   if (g.recipe) return { save, error: '此法寶需用靈草煉器' };
+  if (g.drop) return { save, error: '此法寶只能從秘境首領取得' };
   if (inv.gear.includes(id)) return { save, error: '已擁有' };
   if (!meetsRealm(save, g.realm)) return { save, error: '境界不足' };
   if (inv.stones < g.price) return { save, error: '靈石不足' };

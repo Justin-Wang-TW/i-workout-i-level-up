@@ -1,5 +1,6 @@
 // 「修行」分頁：六十六日築基、功法、出門歷練、靈田丹房、法寶
 import { useState } from 'react';
+import { BossSection } from './Season.tsx';
 import {
   DIFFICULTY_LABEL,
   EXPEDITIONS,
@@ -61,9 +62,10 @@ import { LookEditor } from './LookEditor.tsx';
 import { RestPanel } from './Rest.tsx';
 import { RootQuiz } from './RootQuiz.tsx';
 
-type Section = 'path' | 'look' | 'skills' | 'journey' | 'garden' | 'gear';
+type Section = 'path' | 'boss' | 'look' | 'skills' | 'journey' | 'garden' | 'gear';
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'path', label: '築基' },
+  { id: 'boss', label: '秘境' },
   { id: 'look', label: '形象' },
   { id: 'skills', label: '功法' },
   { id: 'journey', label: '歷練' },
@@ -108,6 +110,7 @@ export function Path({ initial = 'path' }: { initial?: Section }) {
         ))}
       </div>
       {section === 'path' && <PathSection />}
+      {section === 'boss' && <BossSection />}
       {section === 'look' && <LookEditor />}
       {section === 'skills' && <SkillsSection />}
       {section === 'journey' && <JourneySection />}
@@ -671,6 +674,8 @@ function GearSection() {
                 <button className="btn btn-sm btn-ghost" onClick={() => update((s) => equipGear(s, g.slot, on ? null : g.id))}>
                   {on ? '卸下' : '裝備'}
                 </button>
+              ) : g.drop ? (
+                <span className="muted">首領掉落</span>
               ) : ok && g.recipe ? (
                 <button
                   className="btn btn-sm btn-primary"

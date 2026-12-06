@@ -3,6 +3,7 @@ import { Panel } from '../components/ui.tsx';
 import { TracksPanel } from '../gps/TracksPanel.tsx';
 import { useGame } from '../state/GameContext.tsx';
 import { toActivity, totalXp } from '../state/game.ts';
+import { ReportPanel } from './Report.tsx';
 
 function shortDate(key: string): string {
   const [, m, d] = key.split('-');
@@ -42,6 +43,8 @@ export function History() {
           </div>
         </div>
       </Panel>
+
+      <ReportPanel />
 
       <TracksPanel />
 

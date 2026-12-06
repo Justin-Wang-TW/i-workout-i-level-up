@@ -14,6 +14,9 @@ import {
 import { getInv } from './state/inventory.ts';
 import { Path } from './screens/Path.tsx';
 import { CloudSyncProvider } from './cloud/CloudSync.tsx';
+import { BackupProvider } from './cloud/Backup.tsx';
+import { ConflictBanner } from './screens/CloudPanels.tsx';
+import { settleStepGoal } from './state/season.ts';
 import { GameProvider, useGame } from './state/GameContext.tsx';
 import { claimableCount, markLevelSeen, streakOn, totalXp } from './state/game.ts';
 import { History } from './screens/History.tsx';
@@ -94,6 +97,23 @@ function PathKeeper() {
   return null;
 }
 
+/** 每週一自動調整個人步數目標 */
+function GoalKeeper() {
+  const { save, today, update, notify } = useGame();
+  const hasPlayer = !!save.player;
+  const week = save.player?.stepGoalWeek;
+  useEffect(() => {
+    if (!hasPlayer) return;
+    const r = settleStepGoal(save, today);
+    if (r.save === save) return;
+    update((s) => settleStepGoal(s, today).save);
+    if (r.notice) notify('【道途調整】', r.notice);
+    // 只在換週或第一次載入時檢查
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasPlayer, week, today]);
+  return null;
+}
+
 function Toasts() {
   const { toasts } = useGame();
   return (
@@ -110,7 +130,19 @@ function Toasts() {
 
 function Shell() {
   const { save, today } = useGame();
-  const [tab, setTabState] = useState<Tab>('status');
+  const [tab, setTabState] = useState<Tab>(() => {
+    // 從推播通知點進來時，網址會帶 ?tab=…
+    const t = new URLSearchParams(window.location.search).get('tab');
+    return t && t in LABELS ? (t as Tab) : 'status';
+  });
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data as { type?: string; tab?: string } | null;
+      if (d?.type === 'open-tab' && d.tab && d.tab in LABELS) setTabState(d.tab as Tab);
+    };
+    navigator.serviceWorker?.addEventListener('message', onMsg);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMsg);
+  }, []);
   // 切換分頁時回到頂端
   const setTab = (t: Tab) => {
     setTabState(t);
@@ -118,7 +150,7 @@ function Shell() {
   };
   const [workoutOpen, setWorkoutOpen] = useState(false);
   const [walkOpen, setWalkOpen] = useState(false);
-  const [pathSection, setPathSection] = useState<'path' | 'look'>('path');
+  const [pathSection, setPathSection] = useState<'path' | 'look' | 'boss'>('path');
 
   if (!save.player) {
     return (
@@ -144,6 +176,7 @@ function Shell() {
         <span className="muted mono">{today}</span>
       </header>
       <main>
+        <ConflictBanner />
         {tab === 'status' && (
           <Status
             onOpenWorkout={() => setWorkoutOpen(true)}
@@ -155,6 +188,10 @@ function Shell() {
             }}
             onGoLook={() => {
               setPathSection('look');
+              setTab('path');
+            }}
+            onGoBoss={() => {
+              setPathSection('boss');
               setTab('path');
             }}
           />
@@ -184,6 +221,7 @@ function Shell() {
       <LevelUpOverlay />
       <CelebrationOverlay />
       <PathKeeper />
+      <GoalKeeper />
       <Toasts />
     </div>
   );
@@ -193,7 +231,9 @@ export default function App() {
   return (
     <GameProvider>
       <CloudSyncProvider>
-        <Shell />
+        <BackupProvider>
+          <Shell />
+        </BackupProvider>
       </CloudSyncProvider>
     </GameProvider>
   );

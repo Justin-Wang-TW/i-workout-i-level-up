@@ -1,6 +1,6 @@
 // 簡易 Service Worker：讓加入主畫面的網頁可以離線開啟。
 // 每次發佈新版時把 VERSION 加 1，舊快取就會被清除。
-const VERSION = 'v9';
+const VERSION = 'v10';
 const CACHE = `iwlu-${VERSION}`;
 
 self.addEventListener('install', (event) => {
@@ -50,5 +50,42 @@ self.addEventListener('fetch', (event) => {
           return res;
         }),
     ),
+  );
+});
+
+// ───── v1.0 推播提醒 ─────
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: '我運動，我升級', body: event.data ? event.data.text() : '' };
+  }
+  const title = data.title || '我運動，我升級';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || '',
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      tag: data.tag || undefined,
+      data: { tab: data.tab || 'status' },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const tab = (event.notification.data && event.notification.data.tab) || 'status';
+  const url = new URL(`./?tab=${tab}`, self.registration.scope).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if ('focus' in c) {
+          c.postMessage({ type: 'open-tab', tab });
+          return c.focus();
+        }
+      }
+      return self.clients.openWindow(url);
+    }),
   );
 });

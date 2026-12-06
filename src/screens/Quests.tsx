@@ -17,6 +17,7 @@ import {
   dailyStatus,
   getDayLog,
   removeWorkout,
+  setManualSleep,
   setManualSteps,
   weeklyStatus,
 } from '../state/game.ts';
@@ -50,6 +51,7 @@ function QuestRow({ q, onClaim }: { q: Row; onClaim: () => void }) {
       )}
       <div className="quest-bottom">
         {q.manualOnly && <span className="tag">手動輸入・修為減半</span>}
+        {'estimated' in q && q.estimated && <span className="tag tag-ok">步數推算</span>}
         {q.claimed ? (
           <span className="ok">已領取</span>
         ) : q.completed ? (
@@ -74,6 +76,7 @@ export function Quests() {
   const daysLeft = diffDays(today, nextMonday);
 
   const [stepsInput, setStepsInput] = useState('');
+  const [sleepInput, setSleepInput] = useState('');
   const [wType, setWType] = useState<WorkoutType>('walking');
   const [wMin, setWMin] = useState('');
   const [wKm, setWKm] = useState('');
@@ -164,6 +167,32 @@ export function Quests() {
             />
           </label>
           <button className="btn btn-primary" onClick={saveSteps} disabled={!stepsInput}>
+            儲存
+          </button>
+        </div>
+
+        <div className="form-row">
+          <label className="field grow">
+            <span>昨晚睡了幾小時{log.sleepSource === 'shortcut' ? '（已由捷徑同步）' : ''}</span>
+            <input
+              inputMode="decimal"
+              placeholder={log.sleepHours ? String(log.sleepHours) : '例如 7.5'}
+              value={sleepInput}
+              disabled={log.sleepSource === 'shortcut'}
+              onChange={(e) => setSleepInput(e.target.value.replace(/[^\d.]/g, ''))}
+            />
+          </label>
+          <button
+            className="btn btn-primary"
+            disabled={!sleepInput}
+            onClick={() => {
+              const n = Number(sleepInput);
+              if (!Number.isFinite(n) || n <= 0) return;
+              update((s) => setManualSleep(s, today, n));
+              setSleepInput('');
+              notify('已記錄睡眠', `${n} 小時`);
+            }}
+          >
             儲存
           </button>
         </div>

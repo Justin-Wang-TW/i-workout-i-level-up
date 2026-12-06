@@ -367,6 +367,8 @@ export interface GearDef {
   color: string;
   /** 有配方的法寶要用靈草「煉器」，price 為另需的靈石 */
   recipe?: Partial<Record<HerbId, number>>;
+  /** 秘境首領掉落（不能購買，v1.0 起） */
+  drop?: boolean;
 }
 
 export const GEAR: GearDef[] = [
@@ -383,6 +385,13 @@ export const GEAR: GearDef[] = [
   { id: 'flame_boots', name: '赤焰靴', slot: 'feet', price: 80, realm: 'foundation', effect: 'speed', value: 15, desc: '歷練時間 −15%', color: '#f2785c', recipe: { sun_flower: 3, ice_lotus: 1 } },
   { id: 'herb_robe', name: '百草法衣', slot: 'robe', price: 60, realm: 'qi', effect: 'harvest', value: 1, desc: '靈田每次收成 +1 株', color: '#7fd99a', recipe: { calm_grass: 3, sun_flower: 2 } },
   { id: 'frost_crown', name: '寒玉冠', slot: 'head', price: 120, realm: 'core', effect: 'stones', value: 20, desc: '歷練所得靈石 +20%', color: '#9fd8ff', recipe: { ice_lotus: 3, sun_flower: 1 } },
+  // 秘境首領掉落
+  { id: 'python_scale', name: '赤鱗甲', slot: 'robe', price: 0, realm: 'qi', effect: 'speed', value: 20, desc: '歷練時間 −20%', color: '#e0563b', drop: true },
+  { id: 'night_charm', name: '夜明符', slot: 'waist', price: 0, realm: 'qi', effect: 'loot', value: 1, desc: '歷練額外帶回 1 份靈草', color: '#b9a3ff', drop: true },
+  { id: 'wolf_crown', name: '玄冰狼首冠', slot: 'head', price: 0, realm: 'qi', effect: 'stones', value: 30, desc: '歷練所得靈石 +30%', color: '#bfe6ff', drop: true },
+  { id: 'thunder_horn', name: '雷角號', slot: 'relic', price: 0, realm: 'qi', effect: 'alchemy', value: 20, desc: '煉丹成功率 +20%', color: '#f2c94c', drop: true },
+  { id: 'fox_robe', name: '千幻狐裘', slot: 'robe', price: 0, realm: 'qi', effect: 'harvest', value: 2, desc: '靈田每次收成 +2 株', color: '#f7b6cb', drop: true },
+  { id: 'dragon_pearl', name: '墨蛟珠', slot: 'relic', price: 0, realm: 'qi', effect: 'stones', value: 20, desc: '歷練所得靈石 +20%', color: '#4f8fb3', drop: true },
 ];
 
 export function gearById(id: string | null | undefined): GearDef | undefined {

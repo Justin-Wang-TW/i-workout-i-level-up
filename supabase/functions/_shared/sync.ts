@@ -11,6 +11,8 @@ export interface DailyHealthRow {
   exercise_min: number;
   source: 'shortcut';
   received_at: string;
+  /** v1.0 起；捷徑沒送時不帶這欄，避免覆蓋掉早上送過的睡眠 */
+  sleep_hours?: number;
 }
 
 export interface WorkoutRow {
@@ -108,6 +110,8 @@ export interface ParsedSync {
   steps: number;
   walkRunKm: number;
   exerciseMin: number;
+  /** 前一晚睡眠時數；捷徑沒送時為 null */
+  sleepHours: number | null;
   workouts: { type: WorkoutType; start: string; durationMin: number; distanceKm: number; manual: boolean }[];
 }
 
@@ -137,6 +141,16 @@ export function parseSyncPayload(
   const exerciseMin = blank(b.exerciseMin) ? 0 : Math.round(toNumber(b.exerciseMin));
   if (!Number.isFinite(exerciseMin) || exerciseMin < 0 || exerciseMin > 1440) {
     return { ok: false, error: `運動時間不合理（收到：${shown(b.exerciseMin)}）` };
+  }
+
+  // 睡眠（v1.0 起，選填）：捷徑可能送小時、分鐘或秒，依大小換算成小時
+  let sleepHours: number | null = null;
+  if (!blank(b.sleepHours)) {
+    let h = toNumber(b.sleepHours);
+    if (Number.isFinite(h) && h > 24 && h <= 1440) h = h / 60;
+    else if (Number.isFinite(h) && h > 1440) h = h / 3600;
+    if (!Number.isFinite(h) || h < 0 || h > 24) return { ok: false, error: `睡眠時數不合理（收到：${shown(b.sleepHours)}）` };
+    sleepHours = Math.round(h * 10) / 10;
   }
 
   const workouts: ParsedSync['workouts'] = [];
@@ -172,7 +186,7 @@ export function parseSyncPayload(
     });
   }
 
-  return { ok: true, data: { date, steps, walkRunKm: Math.round(km * 100) / 100, exerciseMin, workouts } };
+  return { ok: true, data: { date, steps, walkRunKm: Math.round(km * 100) / 100, exerciseMin, sleepHours, workouts } };
 }
 
 export function syncMessage(d: ParsedSync): string {
@@ -181,6 +195,7 @@ export function syncMessage(d: ParsedSync): string {
   const longest = d.workouts.reduce((a, w) => Math.max(a, w.durationMin), 0);
   if (longest > 0) parts.push(`運動 ${longest} 分`);
   if (d.walkRunKm > 0) parts.push(`${d.walkRunKm} 公里`);
+  if (d.sleepHours) parts.push(`睡眠 ${d.sleepHours} 小時`);
   const sweat =
     d.steps >= 8000 ||
     longest >= 30 ||
@@ -227,6 +242,7 @@ export async function handleSync(req: Request, db: SyncDb, now = new Date()): Pr
     exercise_min: d.exerciseMin,
     source: 'shortcut',
     received_at: at,
+    ...(d.sleepHours !== null ? { sleep_hours: d.sleepHours } : {}),
   });
   await db.replaceShortcutWorkouts(
     owner.user_id,
