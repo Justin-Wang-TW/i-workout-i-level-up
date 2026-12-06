@@ -13,6 +13,7 @@ import {
   type BossDef,
 } from '../../packages/game-core/index.ts';
 import { Panel, ProgressBar } from '../components/ui.tsx';
+import { GearIcon } from '../components/GearIcon.tsx';
 import { useGame } from '../state/GameContext.tsx';
 import { stepGoalOf } from '../state/game.ts';
 import { bossStatus, claimBoss, claimEvent, collectedSeals, eventStatus, setStepGoal } from '../state/season.ts';
@@ -112,6 +113,15 @@ export function BossSection() {
           {st.firstKill ? BOSS_REWARD.stones : BOSS_REWARD.repeatStones}
           {st.firstKill && drop ? `，第一次擊敗還會掉落法寶「${drop.name}」：${drop.desc}` : ''}。
         </p>
+        {drop && (
+          <div className="boss-drop">
+            <GearIcon id={drop.id} size={48} dim={st.firstKill} />
+            <div>
+              <div>掉落：{drop.name}</div>
+              <div className="muted">{st.firstKill ? drop.desc : '已經得到過了'}</div>
+            </div>
+          </div>
+        )}
         <ClaimBossButton />
       </Panel>
 

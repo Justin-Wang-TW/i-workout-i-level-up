@@ -1,6 +1,7 @@
 // 「修行」分頁：六十六日築基、功法、出門歷練、靈田丹房、法寶
 import { useState } from 'react';
 import { BossSection } from './Season.tsx';
+import { GearIcon } from '../components/GearIcon.tsx';
 import {
   DIFFICULTY_LABEL,
   EXPEDITIONS,
@@ -640,7 +641,10 @@ function GearSection() {
               return (
                 <li key={slot}>
                   <span className="muted">{GEAR_SLOT_LABEL[slot]}</span>
-                  <span style={{ color: g?.color }}>{g ? g.name : '—'}</span>
+                  <span className="slot-gear" style={{ color: g?.color }}>
+                    {g && <GearIcon id={g.id} size={26} />}
+                    {g ? g.name : '—'}
+                  </span>
                 </li>
               );
             })}
@@ -654,7 +658,7 @@ function GearSection() {
           const ok = meetsRealm(save, g.realm);
           return (
             <li key={g.id} className={`panel gear-item ${ok ? '' : 'locked'}`}>
-              <span className="gear-dot" style={{ background: g.color }} aria-hidden="true" />
+              <GearIcon id={g.id} size={52} dim={!owned} />
               <div className="grow">
                 <div>
                   {g.name} <span className="muted">・{GEAR_SLOT_LABEL[g.slot]}</span>

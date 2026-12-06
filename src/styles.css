@@ -2752,3 +2752,30 @@ textarea:focus {
   padding-left: 18px;
   font-size: 14px;
 }
+
+/* v1.1 法寶圖示 */
+.gear-icon {
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--gear-glow) 45%, transparent));
+}
+.gear-icon.dim {
+  filter: grayscale(0.55) brightness(0.8);
+}
+.slot-gear {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.gear-slots li {
+  align-items: center;
+}
+.boss-drop {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--gold-soft);
+  border-radius: 10px;
+  font-size: 14px;
+}
