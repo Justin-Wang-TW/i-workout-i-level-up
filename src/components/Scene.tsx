@@ -1,6 +1,7 @@
 // 原創水墨場景：遠山、雲霧與前景石台。人物站在石台上（由外層定位）。
 import { useId, type ReactNode } from 'react';
 import type { SceneId } from './look.ts';
+import type { SeasonFx } from './season.ts';
 
 function reducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -30,7 +31,7 @@ const PALETTE: Record<SceneId, { sky: [string, string]; far: string; mid: string
   sky_palace: { sky: ['#f3e4c4', '#d9b98a'], far: '#e6cfa3', mid: '#c9a476', near: '#9b7a52', mist: '#fff6e3', stone: ['#d8cdb8', '#a99a7f'] },
 };
 
-export function Scene({ id, children, height = 300 }: { id: SceneId; children?: ReactNode; height?: number }) {
+export function Scene({ id, children, height = 300, season }: { id: SceneId; children?: ReactNode; height?: number; /** 節氣天象 */ season?: SeasonFx }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const p = PALETTE[id];
   const on = !reducedMotion();
@@ -59,6 +60,9 @@ export function Scene({ id, children, height = 300 }: { id: SceneId; children?: 
           </filter>
         </defs>
         <rect width="400" height="300" fill={`url(#sky${uid})`} />
+        {season && <rect width="400" height="300" fill={season.tint} opacity={season.tintOpacity} />}
+        {season?.sun && <SummerSun on={on} />}
+        {season?.glow && <circle cx="200" cy="40" r="26" fill="#ffe7a8" opacity="0.55" />}
 
         {/* 天體 */}
         {id === 'moon_lake' && (
@@ -75,12 +79,14 @@ export function Scene({ id, children, height = 300 }: { id: SceneId; children?: 
 
         {/* 遠山 */}
         <path d={ridge(150, 70, 11)} fill={p.far} opacity="0.8" filter={`url(#ink${uid})`} />
+        {!!season?.snowCap && <SnowCap d={ridge(150, 70, 11)} amount={season.snowCap} />}
 
         {/* 場景主題物 */}
         {id === 'sky_palace' && <Palace />}
         {id === 'cave' && <CaveArch />}
 
         <path d={ridge(190, 60, 29)} fill={p.mid} opacity="0.9" filter={`url(#ink${uid})`} />
+        {!!season?.snowCap && <SnowCap d={ridge(190, 60, 29)} amount={season.snowCap * 0.85} />}
 
         {/* 雲霧 */}
         <g>
@@ -102,6 +108,7 @@ export function Scene({ id, children, height = 300 }: { id: SceneId; children?: 
         ) : (
           <path d={ridge(240, 18, 53)} fill={p.near} />
         )}
+        {season?.ground && id !== 'moon_lake' && <GroundCover d={ridge(240, 18, 53)} kind={season.ground} />}
 
         {/* 雷電 */}
         {id === 'thunder' && on && (
@@ -133,6 +140,14 @@ export function Scene({ id, children, height = 300 }: { id: SceneId; children?: 
           <ellipse cx="200" cy="260" rx="112" ry="18" fill={`url(#st${uid})`} />
           <path d="M120 258 q30 -6 60 0 M220 262 q24 -5 52 2" stroke={p.stone[1]} strokeWidth="1.4" fill="none" opacity="0.6" />
         </g>
+        {(season?.ground === 'snow' || season?.ground === 'frost') && (
+          <path
+            d="M86 258 Q120 242 200 242 Q280 242 314 258 Q290 252 250 256 Q200 250 150 256 Q110 252 86 258Z"
+            fill="#fbfdff"
+            opacity={season.ground === 'snow' ? 0.92 : 0.45}
+          />
+        )}
+        {season?.dew && <Dew on={on} />}
 
         {/* 洞府滴泉 */}
         {id === 'cave' && on && (
@@ -143,6 +158,17 @@ export function Scene({ id, children, height = 300 }: { id: SceneId; children?: 
                 <animate attributeName="opacity" values="0.9;0" dur="2.4s" begin={`${i * 1.1}s`} repeatCount="indefinite" />
               </circle>
             ))}
+          </g>
+        )}
+        {season && season.precip !== 'none' && <Precipitation kind={season.precip} amount={season.amount} color={season.color} on={on} />}
+        {season?.thunder && on && (
+          <g stroke="#f1ecff" strokeWidth="2" fill="none">
+            <path d="M260 0 L250 36 L262 40 L244 86" opacity="0">
+              <animate attributeName="opacity" values="0;0;1;0;0.8;0;0" keyTimes="0;0.6;0.62;0.65;0.67;0.7;1" dur="7s" repeatCount="indefinite" />
+            </path>
+            <rect width="400" height="300" fill="#fff" stroke="none" opacity="0">
+              <animate attributeName="opacity" values="0;0;0.25;0;0" keyTimes="0;0.6;0.62;0.66;1" dur="7s" repeatCount="indefinite" />
+            </rect>
           </g>
         )}
       </svg>
@@ -205,6 +231,140 @@ function CaveArch() {
     <g>
       <path d="M0 0 L400 0 L400 300 L360 300 Q372 140 300 70 Q200 10 100 70 Q28 140 40 300 L0 300 Z" fill="#24120f" opacity="0.9" />
       <path d="M100 70 L108 92 L116 72 M280 66 L288 94 L296 70 M190 36 L196 60 L204 38" fill="#3a1f1a" />
+    </g>
+  );
+}
+
+/** 固定的亂數，讓每次畫出來的雪花位置一樣 */
+function seeded(seed: number) {
+  let s = seed;
+  return () => {
+    s = (s * 9301 + 49297) % 233280;
+    return s / 233280;
+  };
+}
+
+function SnowCap({ d, amount }: { d: string; amount: number }) {
+  return (
+    <g>
+      <path d={d} fill="none" stroke="#f7fbff" strokeWidth={3 + amount * 7} strokeLinejoin="round" opacity={0.35 + amount * 0.55} />
+      <path d={d} fill="#f7fbff" opacity={amount * 0.18} />
+    </g>
+  );
+}
+
+function GroundCover({ d, kind }: { d: string; kind: NonNullable<SeasonFx['ground']> }) {
+  if (kind === 'snow') {
+    return (
+      <g>
+        <path d={d} fill="#eef4fa" opacity="0.88" />
+        <path d={d} fill="none" stroke="#ffffff" strokeWidth="5" opacity="0.9" />
+        {[40, 120, 290, 360].map((x, i) => (
+          <ellipse key={x} cx={x} cy={250 + (i % 2) * 8} rx="34" ry="7" fill="#ffffff" opacity="0.8" />
+        ))}
+      </g>
+    );
+  }
+  if (kind === 'frost') return <path d={d} fill="#e6eef6" opacity="0.4" />;
+  if (kind === 'gold') return <path d={d} fill="#c99a4a" opacity="0.35" />;
+  const r = seeded(7);
+  return (
+    <g>
+      <path d={d} fill="#5f9a62" opacity="0.32" />
+      {kind === 'flowers' &&
+        Array.from({ length: 22 }, (_, i) => (
+          <circle key={i} cx={r() * 400} cy={236 + r() * 60} r={1.6 + r() * 1.4} fill={i % 3 ? '#f9b8cc' : '#fff3b0'} />
+        ))}
+    </g>
+  );
+}
+
+function SummerSun({ on }: { on: boolean }) {
+  return (
+    <g>
+      <circle cx="320" cy="56" r="58" fill="#fff1b8" opacity="0.35">
+        {on && <animate attributeName="r" values="54;64;54" dur="5s" repeatCount="indefinite" />}
+      </circle>
+      <circle cx="320" cy="56" r="24" fill="#fff6d0" />
+    </g>
+  );
+}
+
+function Dew({ on }: { on: boolean }) {
+  const r = seeded(13);
+  return (
+    <g fill="#ffffff">
+      {Array.from({ length: 14 }, (_, i) => (
+        <circle key={i} cx={r() * 400} cy={240 + r() * 50} r="1.4" opacity="0.4">
+          {on && <animate attributeName="opacity" values="0.2;1;0.2" dur={`${1.8 + r() * 2}s`} repeatCount="indefinite" />}
+        </circle>
+      ))}
+    </g>
+  );
+}
+
+/** 雪、雨、花瓣、落葉、螢火 */
+function Precipitation({ kind, amount, color = '#ffffff', on }: { kind: Exclude<SeasonFx['precip'], 'none'>; amount: number; color?: string; on: boolean }) {
+  const r = seeded(kind.length * 31 + amount);
+  return (
+    <g pointerEvents="none">
+      {Array.from({ length: amount }, (_, i) => {
+        const x = r() * 400;
+        const y0 = r() * 300;
+        const dur = kind === 'rain' ? 0.6 + r() * 0.5 : kind === 'firefly' ? 3 + r() * 3 : 4 + r() * 5;
+        const begin = `-${(r() * dur).toFixed(2)}s`;
+        const drift = (r() - 0.5) * 60;
+        if (kind === 'firefly') {
+          return (
+            <circle key={i} cx={x} cy={140 + r() * 120} r="1.8" fill="#f6ff9a">
+              {on && <animate attributeName="opacity" values="0;1;0" dur={`${dur}s`} begin={begin} repeatCount="indefinite" />}
+              {on && <animateTransform attributeName="transform" type="translate" values={`0 0;${drift / 3} -10;0 0`} dur={`${dur * 2}s`} repeatCount="indefinite" />}
+            </circle>
+          );
+        }
+        const move = on ? (
+          <animateTransform
+            attributeName="transform"
+            type="translate"
+            values={kind === 'rain' ? `${x} -20;${x - 30} 320` : `${x} -10;${x + drift} 310`}
+            dur={`${dur}s`}
+            begin={begin}
+            repeatCount="indefinite"
+          />
+        ) : null;
+        if (kind === 'rain') {
+          return (
+            <g key={i} transform={`translate(${x} ${y0})`}>
+              {move}
+              <line x1="0" y1="0" x2="-4" y2="14" stroke="#dce8f2" strokeWidth="1.1" opacity="0.65" />
+            </g>
+          );
+        }
+        if (kind === 'snow') {
+          const size = 1.2 + r() * 2.6;
+          return (
+            <g key={i} transform={`translate(${x} ${y0})`}>
+              {move}
+              <circle r={size} fill="#ffffff" opacity={0.6 + r() * 0.4} />
+            </g>
+          );
+        }
+        // 花瓣、落葉：一邊飄一邊轉
+        const rot = r() * 360;
+        return (
+          <g key={i} transform={`translate(${x} ${y0})`}>
+            {move}
+            <g>
+              {on && <animateTransform attributeName="transform" type="rotate" values={`${rot};${rot + 360}`} dur={`${2 + r() * 3}s`} repeatCount="indefinite" />}
+              {kind === 'petal' ? (
+                <ellipse rx="3.2" ry="2" fill={color} opacity="0.9" />
+              ) : (
+                <path d="M0 -5 Q4 0 0 5 Q-4 0 0 -5Z" fill={color} opacity="0.9" />
+              )}
+            </g>
+          </g>
+        );
+      })}
     </g>
   );
 }

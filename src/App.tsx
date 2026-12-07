@@ -151,7 +151,7 @@ function Shell() {
   };
   const [workoutOpen, setWorkoutOpen] = useState(false);
   const [walkOpen, setWalkOpen] = useState(false);
-  const [pathSection, setPathSection] = useState<'path' | 'look' | 'boss' | 'battle'>('path');
+  const [pathSection, setPathSection] = useState<'path' | 'look' | 'boss' | 'battle' | 'divine'>('path');
 
   if (!save.player) {
     return (
@@ -197,6 +197,10 @@ function Shell() {
             }}
             onGoBattle={() => {
               setPathSection('battle');
+              setTab('path');
+            }}
+            onGoDivine={() => {
+              setPathSection('divine');
               setTab('path');
             }}
           />

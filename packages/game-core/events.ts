@@ -144,3 +144,16 @@ export const ALL_SEALS = [
   ...FESTIVAL_LIST,
   { id: 'fest_new_year_eve', name: '除夕' },
 ];
+
+/** 某天所在的節氣（最近一個已經到來的節氣），用來切換洞府天象 */
+export function termOf(day: DayKey): { id: string; name: string; start: DayKey; lore: string } {
+  const year = Number(day.slice(0, 4));
+  for (let y = year; y >= year - 1; y--) {
+    for (let i = TERM_DEFS.length - 1; i >= 0; i--) {
+      const d = solarTermDate(y, i);
+      if (d <= day) return { id: TERM_DEFS[i].id, name: TERM_DEFS[i].name, start: d, lore: TERM_DEFS[i].lore };
+    }
+  }
+  const t = TERM_DEFS[TERM_DEFS.length - 1];
+  return { id: t.id, name: t.name, start: solarTermDate(year - 1, TERM_DEFS.length - 1), lore: t.lore };
+}

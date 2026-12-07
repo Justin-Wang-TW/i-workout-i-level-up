@@ -13,3 +13,5 @@ export * from './events.ts';
 export * from './boss.ts';
 export * from './growth.ts';
 export * from './idle.ts';
+export * from './zhouyi.ts';
+export * from './divination.ts';

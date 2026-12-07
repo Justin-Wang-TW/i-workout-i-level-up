@@ -3047,3 +3047,243 @@ textarea:focus {
   transform: none;
   line-height: normal;
 }
+
+/* ───────── v1.3 節氣天象 ───────── */
+.term-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 55%;
+  background: rgba(7, 9, 18, 0.55);
+  border: 1px solid var(--gold-soft);
+  border-radius: 10px;
+  padding: 5px 10px;
+  pointer-events: none;
+}
+.term-badge b {
+  font-family: var(--serif);
+  color: var(--gold);
+  font-size: 18px;
+  letter-spacing: 2px;
+}
+.term-badge span {
+  font-size: 11px;
+  color: #e9e3d3;
+}
+
+/* ───────── v1.3 金錢卦 ───────── */
+.motto {
+  font-family: var(--serif);
+  color: var(--gold);
+  text-align: center;
+  letter-spacing: 2px;
+  margin: 0 0 12px;
+}
+.steps-list {
+  padding-left: 20px;
+  margin: 8px 0 12px;
+}
+.steps-list li + li {
+  margin-top: 4px;
+}
+.coin {
+  display: inline-block;
+  line-height: 0;
+  border-radius: 50%;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
+}
+.coin.spinning {
+  animation: coin-spin 0.35s linear infinite;
+}
+.coin:not(.spinning):not(.blank) {
+  animation: coin-land 0.4s ease-out;
+}
+@keyframes coin-spin {
+  0% { transform: translateY(-14px) rotateY(0deg); }
+  50% { transform: translateY(-22px) rotateY(180deg) scaleX(0.15); }
+  100% { transform: translateY(-14px) rotateY(360deg); }
+}
+@keyframes coin-land {
+  0% { transform: translateY(-16px) scale(1.1); }
+  70% { transform: translateY(2px) scale(0.98); }
+  100% { transform: none; }
+}
+.coins {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin: 18px 0 10px;
+}
+.mini-coins {
+  display: flex;
+  gap: 2px;
+}
+.toss-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.toss-side {
+  min-width: 0;
+}
+.toss-result {
+  text-align: center;
+  min-height: 2.6em;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+.hex-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.hex-line {
+  position: relative;
+  display: flex;
+  gap: 18%;
+  height: 10px;
+}
+.hex-line .bar {
+  flex: 1;
+  background: var(--gold);
+  border-radius: 2px;
+}
+.hex-line .bar.ghost {
+  background: transparent;
+  border: 1px dashed var(--line);
+}
+.hex-line.hl .bar {
+  background: #f6e2a8;
+  box-shadow: 0 0 6px var(--gold);
+}
+.move-mark {
+  position: absolute;
+  right: -16px;
+  top: -5px;
+  font-style: normal;
+  font-size: 13px;
+  color: var(--jade);
+}
+.hex-pair {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+.hex-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  width: 42%;
+}
+.hex-card .hex-figure {
+  margin: 4px 0;
+}
+.hex-name {
+  font-family: var(--serif);
+  font-size: 20px;
+  color: var(--gold);
+}
+.hex-sub,
+.hex-card-label {
+  font-size: 12px;
+}
+.hex-arrow {
+  color: var(--muted);
+  font-size: 22px;
+}
+.reading-q {
+  margin: 0 0 8px;
+}
+.line-table {
+  display: grid;
+  gap: 2px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.line-table > div {
+  display: grid;
+  grid-template-columns: 3.2em 1fr auto;
+  gap: 8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+.line-table > div.moving {
+  background: var(--jade-soft);
+}
+.reading-rule {
+  border-left: 3px solid var(--gold);
+  padding: 6px 10px;
+  margin: 12px 0;
+  background: rgba(227, 192, 107, 0.08);
+  font-size: 14px;
+}
+.reading-texts {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+  display: grid;
+  gap: 8px;
+}
+.reading-texts li {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.reading-texts li.main {
+  border-color: var(--gold);
+  background: rgba(227, 192, 107, 0.1);
+}
+.rt-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.reading-texts li.main .rt-label {
+  color: var(--gold);
+}
+.rt-text {
+  font-family: var(--serif);
+  font-size: 17px;
+  line-height: 1.6;
+}
+.reading-sum {
+  display: grid;
+  gap: 10px;
+}
+.reading-sum p {
+  margin: 2px 0;
+}
+.div-history {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.div-history li + li {
+  border-top: 1px solid var(--line);
+}
+.div-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  padding: 10px 0;
+  font: inherit;
+  cursor: pointer;
+}
+.div-row .hex-figure {
+  gap: 3px;
+}
+.div-row .hex-line {
+  height: 4px;
+}

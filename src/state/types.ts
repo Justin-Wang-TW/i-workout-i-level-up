@@ -6,6 +6,7 @@ import type {
   GearSlot,
   HerbId,
   IdleState,
+  LineValue,
   LotCategory,
   LotRank,
   MealId,
@@ -127,10 +128,20 @@ export interface SaveData {
   reminders?: ReminderPrefs;
   /** 這個裝置的識別碼，用來判斷雲端存檔是不是別台手機寫的 */
   deviceId?: string;
+  /** 金錢卦占卜紀錄（v1.3 起），新的在前 */
+  divinations?: DivinationRecord[];
   /** 降妖放置打怪（v1.2 起） */
   idle?: IdleState;
   /** 存檔最後修改時間 */
   savedAt?: string;
+}
+
+export interface DivinationRecord {
+  id: string;
+  at: string;
+  question: string;
+  /** 初爻到上爻：6 老陰、7 少陽、8 少陰、9 老陽 */
+  lines: LineValue[];
 }
 
 export interface BackupState {

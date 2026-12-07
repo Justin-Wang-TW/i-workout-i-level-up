@@ -140,7 +140,7 @@ export function Settings() {
         </button>
       </Panel>
 
-      <p className="footer-note">我運動，我升級 v1.2 修仙版・人物與介面為原創設計</p>
+      <p className="footer-note">我運動，我升級 v1.3 修仙版・人物與介面為原創設計</p>
     </div>
   );
 }

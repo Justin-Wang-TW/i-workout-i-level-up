@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { BossSection } from './Season.tsx';
 import { BattleSection } from './Battle.tsx';
+import { DivinationSection } from './Divination.tsx';
 import { GearIcon } from '../components/GearIcon.tsx';
 import {
   DIFFICULTY_LABEL,
@@ -64,10 +65,11 @@ import { LookEditor } from './LookEditor.tsx';
 import { RestPanel } from './Rest.tsx';
 import { RootQuiz } from './RootQuiz.tsx';
 
-type Section = 'path' | 'battle' | 'boss' | 'look' | 'skills' | 'journey' | 'garden' | 'gear';
+type Section = 'path' | 'battle' | 'divine' | 'boss' | 'look' | 'skills' | 'journey' | 'garden' | 'gear';
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'path', label: '築基' },
   { id: 'battle', label: '降妖' },
+  { id: 'divine', label: '問卦' },
   { id: 'boss', label: '秘境' },
   { id: 'look', label: '形象' },
   { id: 'skills', label: '功法' },
@@ -114,6 +116,7 @@ export function Path({ initial = 'path' }: { initial?: Section }) {
       </div>
       {section === 'path' && <PathSection />}
       {section === 'battle' && <BattleSection />}
+      {section === 'divine' && <DivinationSection />}
       {section === 'boss' && <BossSection />}
       {section === 'look' && <LookEditor />}
       {section === 'skills' && <SkillsSection />}

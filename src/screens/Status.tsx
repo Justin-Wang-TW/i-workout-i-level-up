@@ -8,12 +8,14 @@ import {
   planStage,
   realmStage,
   streakMultiplier,
+  termOf,
   tipForDay,
   type Attribute,
 } from '../../packages/game-core/index.ts';
 import { CULTIVATORS } from '../components/Cultivator.tsx';
 import { PlayerFigure, lookOf } from '../components/PlayerFigure.tsx';
 import { Scene } from '../components/Scene.tsx';
+import { seasonFx } from '../components/season.ts';
 import { shade } from '../components/look.ts';
 import { Flame } from '../components/Flame.tsx';
 import { claimableMilestones, flameTier, pathProgress } from '../state/cultivation.ts';
@@ -24,6 +26,7 @@ import { Panel, ProgressBar } from '../components/ui.tsx';
 import { MealsPanel } from './Meals.tsx';
 import { BossMini, EventPanel } from './Season.tsx';
 import { BattleMini } from './Battle.tsx';
+import { DivinationMini } from './Divination.tsx';
 import { useGame } from '../state/GameContext.tsx';
 import {
   addCup,
@@ -47,6 +50,7 @@ export function Status({
   onGoLook,
   onGoBoss,
   onGoBattle,
+  onGoDivine,
 }: {
   onOpenWorkout: () => void;
   onOpenWalk: () => void;
@@ -55,6 +59,7 @@ export function Status({
   onGoLook: () => void;
   onGoBoss: () => void;
   onGoBattle: () => void;
+  onGoDivine: () => void;
 }) {
   const { save, today, update, notify } = useGame();
   const player = save.player!;
@@ -77,6 +82,7 @@ export function Status({
   const back = inv.expedition && Date.parse(inv.expedition.end) <= Date.now();
   const paused = isDayPaused(save.pauses, today);
   const look = lookOf(player);
+  const term = termOf(today);
   // 下一個「不同」的小境界（例如 化神初期 → 化神中期）
   let nextLevel = info.level + 1;
   while (nextLevel < 100 && realmStage(nextLevel).label === info.realmLabel) nextLevel += 1;
@@ -104,11 +110,15 @@ export function Status({
   return (
     <div className="screen">
       <section className={`hero2 realm-${info.realm.id}`}>
-        <Scene id={look.scene} height={300}>
+        <Scene id={look.scene} height={300} season={seasonFx(term.id)}>
           <div className={absorbing ? 'absorb' : ''}>
             <PlayerFigure player={player} realm={info.realm.id} size={176} gear={inv.equipped} />
           </div>
         </Scene>
+        <div className="term-badge" title={term.lore}>
+          <b>{term.name}</b>
+          <span>{term.lore}</span>
+        </div>
         <button className="look-btn" onClick={onGoLook} aria-label="更換形象與場景">
           形象
         </button>
@@ -281,6 +291,8 @@ export function Status({
       <BossMini onOpen={onGoBoss} />
 
       <JournalPanel />
+
+      <DivinationMini onOpen={onGoDivine} />
     </div>
   );
 }

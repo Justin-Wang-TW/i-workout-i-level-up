@@ -1,9 +1,10 @@
 // v1.2 降妖：放置打怪。修士自動出招，妖物受擊倒下，關掉 App 也會繼續。
 import { useEffect, useRef, useState } from 'react';
-import { IDLE, bossDpsNeeded, herbById, levelInfo, monsterFor, type HerbId, type MonsterDef } from '../../packages/game-core/index.ts';
+import { IDLE, bossDpsNeeded, herbById, levelInfo, monsterFor, termOf, type HerbId, type MonsterDef } from '../../packages/game-core/index.ts';
 import { MonsterArt } from '../components/Monster.tsx';
 import { PlayerFigure, lookOf } from '../components/PlayerFigure.tsx';
 import { Scene } from '../components/Scene.tsx';
+import { seasonFx } from '../components/season.ts';
 import { Panel, ProgressBar } from '../components/ui.tsx';
 import { useGame } from '../state/GameContext.tsx';
 import { totalXp } from '../state/game.ts';
@@ -83,7 +84,7 @@ function Arena({ height = 230, figure = 120 }: { height?: number; figure?: numbe
 
   return (
     <div className="arena">
-      <Scene id={look.scene} height={height}>
+      <Scene id={look.scene} height={height} season={seasonFx(termOf(today).id)}>
         <div className="arena-stage">
           <div className="arena-hud">
             <span className="arena-stage-no">第 {v.state.stage} 關</span>
