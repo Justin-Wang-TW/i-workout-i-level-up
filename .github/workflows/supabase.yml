@@ -40,12 +40,12 @@ jobs:
             if [ "$code" -ge 300 ]; then echo "::error::$f 失敗（HTTP $code）"; exit 1; fi
           done
       - name: 部署 sync-health（捷徑呼叫，用同步金鑰驗證）
-        run: supabase functions deploy sync-health --project-ref "$PROJECT_REF" --no-verify-jwt
+        run: supabase functions deploy sync-health --project-ref "$PROJECT_REF" --no-verify-jwt --yes
       - name: 部署 create-sync-token（網頁產生金鑰）
-        run: supabase functions deploy create-sync-token --project-ref "$PROJECT_REF" --no-verify-jwt
+        run: supabase functions deploy create-sync-token --project-ref "$PROJECT_REF" --no-verify-jwt --yes
       - name: 部署 analyze-meal（餐點照片 AI 估算）
-        run: supabase functions deploy analyze-meal --project-ref "$PROJECT_REF" --no-verify-jwt
+        run: supabase functions deploy analyze-meal --project-ref "$PROJECT_REF" --no-verify-jwt --yes
       - name: 部署 push（推播提醒）
-        run: supabase functions deploy push --project-ref "$PROJECT_REF" --no-verify-jwt
+        run: supabase functions deploy push --project-ref "$PROJECT_REF" --no-verify-jwt --yes
       - name: 確認推播函式可用
         run: curl -sS "https://$PROJECT_REF.supabase.co/functions/v1/push" | head -c 300
