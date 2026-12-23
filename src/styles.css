@@ -2634,10 +2634,14 @@ textarea:focus {
 }
 .boss-emblem {
   flex: none;
+  overflow: visible;
   filter: drop-shadow(0 0 10px rgba(0, 0, 0, 0.5));
 }
 .boss-emblem:not(.defeated) {
   animation: boss-breathe 3.2s ease-in-out infinite;
+}
+.boss-emblem.defeated image {
+  filter: grayscale(0.85);
 }
 .boss-emblem.defeated {
   opacity: 0.7;
@@ -2861,12 +2865,28 @@ textarea:focus {
   animation: m-enter 0.45s ease-out;
 }
 .monster-art {
-  animation: m-bob 1.6s ease-in-out infinite;
   overflow: visible;
+  flex: none;
+}
+.m-bob {
+  animation: m-bob 1.6s ease-in-out infinite;
+}
+/* 立體圖還沒畫好時，先用剪影占位 */
+.m-wait {
+  filter: brightness(0);
+  opacity: 0.35;
+}
+/* 打到的瞬間換成吃痛的那一張 */
+.m-hurt,
+.is-hurt .m-idle {
+  visibility: hidden;
+}
+.is-hurt .m-hurt {
+  visibility: visible;
 }
 .monster-art.boss .m-aura {
   animation: m-aura 1.4s ease-in-out infinite;
-  transform-origin: 50px 52px;
+  transform-origin: 100px 122px;
 }
 .m-dying {
   position: absolute;
@@ -2989,7 +3009,7 @@ textarea:focus {
   color: var(--muted);
 }
 @media (prefers-reduced-motion: reduce) {
-  .monster-art,
+  .m-bob,
   .monster-art.boss .m-aura,
   .m-flicker,
   .m-glow {

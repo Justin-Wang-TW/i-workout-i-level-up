@@ -37,6 +37,8 @@ export type FigureSpec =
   | { kind: 'treasure'; avatar: AvatarId }
   | { kind: 'relic'; id: string }
   | { kind: 'companion'; id: CompanionId }
+  /** 妖物。boss：頭目版本（戴妖冠）；mood：平常或受擊 */
+  | { kind: 'monster'; id: string; boss: boolean; mood: 'idle' | 'hurt' }
   | { kind: 'icon'; id: string };
 
 /** 立體造型改版時加 1，舊的快取圖就不會再用 */

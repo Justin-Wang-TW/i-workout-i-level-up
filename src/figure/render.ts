@@ -6,6 +6,7 @@ import { buildBody, buildCushion } from './body.ts';
 import { buildHead } from './head.ts';
 import { buildCompanion, buildIcon, buildRelic, buildTreasure } from './items.ts';
 import { env } from './materials.ts';
+import { buildMonster } from './monsters.ts';
 import { STRIKE_BOX, type FigureSpec, type Pose } from './spec.ts';
 import { buildStrike } from './strike.ts';
 
@@ -129,6 +130,13 @@ function build(spec: FigureSpec): THREE.Group {
       G.add(c);
       break;
     }
+    case 'monster': {
+      const m = buildMonster(spec.id, spec.boss, spec.mood);
+      m.scale.setScalar(0.92);
+      m.position.y = 14;
+      G.add(m);
+      break;
+    }
     case 'icon':
       G.add(buildIcon(spec.id));
       break;
@@ -143,7 +151,7 @@ export async function renderFigure(spec: FigureSpec): Promise<Blob> {
   const r = renderer();
   const icon = spec.kind === 'icon';
   const strike = spec.kind === 'strike';
-  const w = icon ? 256 : strike ? 912 : 720;
+  const w = icon ? 256 : strike ? 912 : spec.kind === 'monster' ? 600 : 720;
   const h = icon ? 256 : strike ? Math.round((w * STRIKE_BOX.h) / STRIKE_BOX.w) : Math.round((w * H) / W);
   const PASSES = passesOf(spec);
   const model = build(spec);

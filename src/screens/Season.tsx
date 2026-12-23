@@ -14,14 +14,16 @@ import {
 } from '../../packages/game-core/index.ts';
 import { Panel, ProgressBar } from '../components/ui.tsx';
 import { GearIcon } from '../components/GearIcon.tsx';
+import { useFigureImage } from '../figure/useFigure.ts';
 import { useGame } from '../state/GameContext.tsx';
 import { stepGoalOf } from '../state/game.ts';
 import { bossStatus, claimBoss, claimEvent, collectedSeals, eventStatus, setStepGoal } from '../state/season.ts';
 
 const WEEKDAY = '一二三四五六日';
 
-/** 原創妖獸圖騰：水墨圓印裡的獸首剪影，顏色依首領而定 */
+/** 首領肖像：圓印為底，立體妖獸從印中探出頭來 */
 export function BossEmblem({ boss, size = 72, defeated = false }: { boss: BossDef; size?: number; defeated?: boolean }) {
+  const art = useFigureImage({ kind: 'monster', id: boss.id, boss: false, mood: defeated ? 'hurt' : 'idle' });
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} className={`boss-emblem ${defeated ? 'defeated' : ''}`} aria-hidden="true">
       <defs>
@@ -29,18 +31,25 @@ export function BossEmblem({ boss, size = 72, defeated = false }: { boss: BossDe
           <stop offset="0%" stopColor={boss.color} stopOpacity="0.55" />
           <stop offset="100%" stopColor="#0b0f1a" stopOpacity="0.95" />
         </radialGradient>
+        {/* 上半部不裁切，犄角和耳朵可以超出圓印 */}
+        <clipPath id={`clip-${boss.id}`}>
+          <path d="M-10 -20 H110 V50 H96 A46 46 0 0 1 4 50 H-10Z" />
+        </clipPath>
       </defs>
-      <circle cx="50" cy="50" r="46" fill={`url(#bg-${boss.id})`} stroke={boss.color} strokeWidth="2.5" />
-      <circle cx="50" cy="50" r="40" fill="none" stroke={boss.color} strokeOpacity="0.35" strokeDasharray="3 4" />
-      {/* 犄角 */}
-      <path d="M30 34 Q22 16 34 12 Q32 24 40 32Z M70 34 Q78 16 66 12 Q68 24 60 32Z" fill={boss.color} opacity="0.9" />
-      {/* 獸首 */}
-      <path d="M28 44 Q30 28 50 27 Q70 28 72 44 Q74 60 62 70 Q56 78 50 79 Q44 78 38 70 Q26 60 28 44Z" fill="#141a2b" stroke={boss.color} strokeWidth="2" />
-      {/* 眼睛 */}
-      <path d="M36 47 L46 50 L37 53Z M64 47 L54 50 L63 53Z" fill={defeated ? '#555' : '#ffe28a'} />
-      {/* 獠牙 */}
-      <path d="M44 66 L46 73 L48 66Z M52 66 L54 73 L56 66Z" fill="#f3ead2" />
-      <path d="M42 64 Q50 68 58 64" stroke={boss.color} strokeWidth="1.6" fill="none" />
+      <circle cx="50" cy="52" r="45" fill={`url(#bg-${boss.id})`} stroke={boss.color} strokeWidth="2.5" />
+      <circle cx="50" cy="52" r="39" fill="none" stroke={boss.color} strokeOpacity="0.35" strokeDasharray="3 4" />
+      {art.url && !art.loading ? (
+        <image href={art.url} x="2" y="-7" width="96" height="105.6" clipPath={`url(#clip-${boss.id})`} />
+      ) : (
+        art.failed && (
+          <g>
+            <path d="M30 34 Q22 16 34 12 Q32 24 40 32Z M70 34 Q78 16 66 12 Q68 24 60 32Z" fill={boss.color} opacity="0.9" />
+            <path d="M28 44 Q30 28 50 27 Q70 28 72 44 Q74 60 62 70 Q56 78 50 79 Q44 78 38 70 Q26 60 28 44Z" fill="#141a2b" stroke={boss.color} strokeWidth="2" />
+            <path d="M36 47 L46 50 L37 53Z M64 47 L54 50 L63 53Z" fill="#ffe28a" />
+            <path d="M44 66 L46 73 L48 66Z M52 66 L54 73 L56 66Z" fill="#f3ead2" />
+          </g>
+        )
+      )}
       {defeated && <path d="M22 22 L78 78" stroke="#c0392b" strokeWidth="6" strokeLinecap="round" opacity="0.85" />}
     </svg>
   );

@@ -4,7 +4,7 @@ import { FIGURE_VERSION, specKey, type FigureSpec } from './spec.ts';
 
 /** 名稱要和 public/sw.js 保留的快取一致 */
 const STORE = 'iwlu-figures';
-const KEEP = 120;
+const KEEP = 180;
 
 const urls = new Map<string, string>();
 const pending = new Map<string, Promise<string>>();

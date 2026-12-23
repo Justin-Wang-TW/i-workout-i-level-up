@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IDLE, bossDpsNeeded, herbById, levelInfo, monsterFor, termOf, type HerbId, type MonsterDef } from '../../packages/game-core/index.ts';
 import { framesOf, moveFor, trailColors, type Hit } from '../battle/moves.ts';
 import { useBattle } from '../battle/useBattle.ts';
-import { MonsterArt } from '../components/Monster.tsx';
+import { MonsterArt, preloadMonsters } from '../components/Monster.tsx';
 import { PlayerFigure, lookOf } from '../components/PlayerFigure.tsx';
 import { Scene } from '../components/Scene.tsx';
 import { seasonFx } from '../components/season.ts';
@@ -89,8 +89,16 @@ function Arena({ height = 230, figure = 120 }: { height?: number; figure?: numbe
     prev.current = { key: killKey, m: v.monster, boss: v.boss };
   }, [killKey, v.monster, v.boss, still]);
 
+  // 這一關會出場的妖物先畫好，頭目排最後
+  const { stage: floor, stuck } = v.state;
+  useEffect(() => {
+    if (still) return;
+    const small = Array.from({ length: IDLE.killsPerStage - 1 }, (_, i) => ({ m: monsterFor(floor, i), boss: false }));
+    return preloadMonsters(stuck ? small : [...small, { m: monsterFor(floor, IDLE.killsPerStage - 1), boss: true }]);
+  }, [floor, stuck, still]);
+
   const dmg = Math.max(1, Math.round((v.power.dps * move.dur) / move.hits.length));
-  const mSize = v.boss ? figure * 1.15 : figure * 0.85;
+  const sizeOf = (boss: boolean) => figure * (boss ? 1.18 : 1);
 
   return (
     <div className="arena">
@@ -126,12 +134,12 @@ function Arena({ height = 230, figure = 120 }: { height?: number; figure?: numbe
             </div>
             <div className="m-react" ref={stage.foe}>
               <div className="m-body" key={`m${killKey}`}>
-                <MonsterArt m={v.monster} boss={v.boss} size={mSize} />
+                <MonsterArt m={v.monster} boss={v.boss} size={sizeOf(v.boss)} hurt={still ? undefined : 'swap'} />
               </div>
             </div>
             {dying && (
               <div className="m-dying" key={`d${dying.id}`}>
-                <MonsterArt m={dying.m} boss={dying.boss} size={dying.boss ? figure * 1.15 : figure * 0.85} />
+                <MonsterArt m={dying.m} boss={dying.boss} size={sizeOf(dying.boss)} hurt="always" />
               </div>
             )}
             {!still && blow && (
