@@ -6,7 +6,6 @@ import {
   applyRestTicket,
   claimDaily,
   claimWeekly,
-  completeBodyweight,
   createPlayer,
   deleteTrack,
   importGpxTrack,
@@ -16,6 +15,9 @@ import {
   setManualSteps,
   streakOn,
   totalXp,
+  completeBodyweight,
+  rateBodyweight,
+  trainingPoints,
   undoLastCup,
   xpEarnedOn,
 } from './game.ts';
@@ -39,6 +41,18 @@ function fresh(): SaveData {
     },
   );
 }
+
+describe('淬體累進進度', () => {
+  it('每天完成只加一次，回報感覺會調整，停練會退回', () => {
+    let s = completeBodyweight(fresh(), DAY);
+    s = completeBodyweight(s, DAY);
+    expect(s.player!.trainingPoints).toBe(1);
+    s = rateBodyweight(s, DAY, 'easy');
+    expect(trainingPoints(s, DAY)).toBe(3);
+    expect(trainingPoints(s, '2026-11-24')).toBe(3);
+    expect(trainingPoints(s, '2026-12-05')).toBe(0);
+  });
+});
 
 describe('喝水', () => {
   it('每杯 +5 XP，每日最多 40', () => {

@@ -103,6 +103,56 @@ export const EXERCISES: ExerciseDef[] = [
     how: '趴在地上，同時抬起雙手與雙腳，停 1 秒再放下。',
     caution: '動作放慢，頸部保持自然不要仰頭。',
   },
+  {
+    id: 'side_plank',
+    name: '側撐體',
+    kind: 'seconds',
+    perSide: true,
+    amount: { beginner: 20, intermediate: 30, advanced: 45 },
+    how: '側躺，一手前臂撐地，把臀部抬高，身體從頭到腳成一直線。',
+    caution: '手肘在肩膀正下方；撐不住可以改成膝蓋著地。',
+  },
+  {
+    id: 'side_plank_twist',
+    name: '側撐體轉身',
+    kind: 'seconds',
+    perSide: true,
+    amount: { beginner: 20, intermediate: 30, advanced: 45 },
+    how: '側撐體姿勢，上方的手往身體下方穿過去，再轉回來指向天空。',
+    caution: '用側腹帶動轉身，臀部不要往下掉。',
+  },
+  {
+    id: 'plank_pike',
+    name: '撐體升降',
+    kind: 'seconds',
+    amount: { beginner: 20, intermediate: 30, advanced: 45 },
+    how: '前臂撐地的棒式，腹部出力把臀部往上推，再慢慢降回一直線。',
+    caution: '放下時腰不要塌，速度放慢。',
+  },
+  {
+    id: 'plank_updown',
+    name: '撐體伏地上下',
+    kind: 'seconds',
+    amount: { beginner: 20, intermediate: 30, advanced: 45 },
+    how: '從前臂棒式一手一手撐成伏地挺身姿勢，再一手一手放回前臂。',
+    caution: '臀部盡量不要左右晃；手腕不適就改做棒式。',
+  },
+  {
+    id: 'plank_foot_touch',
+    name: '伏地轉身手碰腳',
+    kind: 'seconds',
+    amount: { beginner: 20, intermediate: 30, advanced: 45 },
+    how: '伏地挺身姿勢，一腳往前收、身體轉向，用對側的手碰腳，左右輪流。',
+    caution: '碰不到腳就碰膝蓋或小腿，動作穩定比較重要。',
+  },
+  {
+    id: 'plank_knee_elbow',
+    name: '伏地膝碰胸碰肘',
+    kind: 'seconds',
+    amount: { beginner: 20, intermediate: 30, advanced: 45 },
+    how: '伏地挺身姿勢，膝蓋先收向胸口，再往外碰同側手肘，左右輪流。',
+    caution: '臀部不要翹高，肩膀保持在手腕上方。',
+  },
 ];
 
 /** 簡單、可重現的雜湊：同一天、同難度一定拿到同一份菜單 */
@@ -141,7 +191,7 @@ export function dailyMenu(day: DayKey, difficulty: Difficulty, size = 4): MenuIt
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
   const lower = ['squat', 'lunge', 'glute_bridge'];
-  const upperCore = ['pushup', 'plank', 'superman', 'mountain_climber'];
+  const upperCore = ['pushup', 'plank', 'superman', 'mountain_climber', 'side_plank', 'plank_pike', 'plank_updown', 'plank_foot_touch', 'plank_knee_elbow'];
   const picked: ExerciseDef[] = [];
   const take = (ids: string[]) => {
     const e = pool.find((x) => ids.includes(x.id) && !picked.includes(x));
@@ -158,11 +208,102 @@ export function dailyMenu(day: DayKey, difficulty: Difficulty, size = 4): MenuIt
   return picked.map((exercise) => ({ exercise, amount: exercise.amount[difficulty] }));
 }
 
-export function estimateMenuMinutes(menu: MenuItem[]): number {
-  const seconds = menu.reduce((sum, m) => {
-    const sides = m.exercise.perSide ? 2 : 1;
-    const work = m.exercise.kind === 'seconds' ? m.amount : m.amount * 3 * sides;
-    return sum + work + 30; // 每個動作後休息 30 秒
-  }, 0);
+// ───── 循序累進 ─────
+// 從目標次數的四成開始，每練 3 次升一層；次數到頂之後才增加組數，新的一組再從六、七成慢慢加。
+
+export type Course = 'daily' | 'core';
+export const COURSE_LABEL: Record<Course, string> = { daily: '每日淬體', core: '核心淬煉' };
+
+export const SESSIONS_PER_LEVEL = 3;
+const LADDER: { rounds: number; ratio: number }[] = [
+  ...[0.4, 0.5, 0.6, 0.75, 0.9, 1].map((ratio) => ({ rounds: 1, ratio })),
+  ...[0.6, 0.7, 0.8, 0.9, 1].map((ratio) => ({ rounds: 2, ratio })),
+  ...[0.7, 0.8, 0.9, 1].map((ratio) => ({ rounds: 3, ratio })),
+];
+export const MAX_LEVEL = LADDER.length;
+export const MAX_TRAINING_POINTS = (MAX_LEVEL - 1) * SESSIONS_PER_LEVEL;
+
+const clampPoints = (p: number) => Math.min(MAX_TRAINING_POINTS, Math.max(0, Math.round(p)));
+
+/** 做完一次後的感覺會調整進度：太輕鬆直接升一層、太吃力退一步 */
+export type Effort = 'easy' | 'right' | 'hard';
+const EFFORT_POINTS: Record<Effort, number> = { easy: SESSIONS_PER_LEVEL - 1, right: 0, hard: -SESSIONS_PER_LEVEL };
+export const addTrainingPoints = (points: number, delta: number) => clampPoints(points + delta);
+export const rateEffort = (points: number, effort: Effort) => clampPoints(points + EFFORT_POINTS[effort]);
+
+/** 停練太久先退回較輕的份量：10 天退一層，之後每多 10 天再退一層 */
+export function restedPoints(points: number, daysSinceLast: number | null): number {
+  if (daysSinceLast === null || daysSinceLast < 10) return clampPoints(points);
+  return clampPoints(points - Math.floor(daysSinceLast / 10) * SESSIONS_PER_LEVEL);
+}
+
+export interface TrainingStep extends MenuItem {
+  round: number;
+  /** 需要分邊計時的動作：哪一手撐地 */
+  side?: 'left' | 'right';
+}
+
+export interface TrainingPlan {
+  course: Course;
+  /** 第幾層（從 1 起） */
+  level: number;
+  /** 再練幾次升層；已到最高層為 0 */
+  toNext: number;
+  rounds: number;
+  /** 每個動作之間休息的秒數 */
+  rest: number;
+  /** 單一組的內容 */
+  menu: TrainingStep[];
+  /** 整個流程：menu 重複 rounds 次 */
+  steps: TrainingStep[];
+}
+
+/** 核心淬煉的順序：十段撐體，左右各做 */
+const CORE_ORDER: [string, ('left' | 'right')?][] = [
+  ['plank'],
+  ['side_plank_twist', 'left'],
+  ['side_plank_twist', 'right'],
+  ['side_plank', 'left'],
+  ['side_plank', 'right'],
+  ['plank_pike'],
+  ['plank_updown'],
+  ['plank_foot_touch'],
+  ['plank_knee_elbow'],
+  ['plank'],
+];
+const CORE_SECONDS: Record<Difficulty, number> = { beginner: 20, intermediate: 30, advanced: 40 };
+
+function scaled(kind: ExerciseDef['kind'], target: number, ratio: number): number {
+  if (kind === 'seconds') return Math.min(target, Math.max(10, Math.round((target * ratio) / 5) * 5));
+  return Math.min(target, Math.max(2, Math.round(target * ratio)));
+}
+
+export function trainingPlan(day: DayKey, difficulty: Difficulty, points: number, course: Course = 'daily'): TrainingPlan {
+  const p = clampPoints(points);
+  const index = Math.floor(p / SESSIONS_PER_LEVEL);
+  const { rounds, ratio } = LADDER[index];
+  let menu: TrainingStep[];
+  if (course === 'core') {
+    const amount = scaled('seconds', CORE_SECONDS[difficulty], ratio);
+    menu = CORE_ORDER.map(([id, side]) => ({ exercise: EXERCISES.find((e) => e.id === id)!, amount, round: 1, ...(side ? { side } : {}) }));
+  } else {
+    menu = dailyMenu(day, difficulty).flatMap((m): TrainingStep[] => {
+      const step = { exercise: m.exercise, amount: scaled(m.exercise.kind, m.amount, ratio), round: 1 };
+      return m.exercise.kind === 'seconds' && m.exercise.perSide ? [{ ...step, side: 'left' }, { ...step, side: 'right' }] : [step];
+    });
+  }
+  return {
+    course,
+    level: index + 1,
+    toNext: index + 1 >= MAX_LEVEL ? 0 : SESSIONS_PER_LEVEL - (p % SESSIONS_PER_LEVEL),
+    rounds,
+    rest: course === 'core' ? (index < 3 ? 20 : index < 6 ? 15 : 10) : 30,
+    menu,
+    steps: Array.from({ length: rounds }, (_, r) => menu.map((m) => ({ ...m, round: r + 1 }))).flat(),
+  };
+}
+
+export function planMinutes(plan: TrainingPlan): number {
+  const seconds = plan.steps.reduce((sum, m) => sum + (m.exercise.kind === 'seconds' ? m.amount : m.amount * 3 * (m.exercise.perSide ? 2 : 1)) + plan.rest, -plan.rest);
   return Math.max(1, Math.round(seconds / 60));
 }

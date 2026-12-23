@@ -3,7 +3,12 @@ import {
   addDays,
   cumulativeXpForLevel,
   currentStreak,
+  MAX_TRAINING_POINTS,
+  addTrainingPoints,
   dailyMenu,
+  rateEffort,
+  restedPoints,
+  trainingPlan,
   dayCountsForStreak,
   dayKeyOf,
   emptyDay,
@@ -241,6 +246,44 @@ describe('徒手菜單', () => {
     expect(easy.length).toBe(4);
     expect(hard.length).toBe(4);
     expect(hard.every((m) => m.amount >= m.exercise.amount.beginner)).toBe(true);
+  });
+});
+
+describe('淬體循序累進', () => {
+  const at = (p: number, course: 'daily' | 'core' = 'daily') => trainingPlan('2026-11-23', 'intermediate', p, course);
+  const load = (p: number, course: 'daily' | 'core') => at(p, course).steps.reduce((n, s) => n + s.amount, 0);
+
+  it('從少量開始、不超過目標，到頂才加組數', () => {
+    const first = at(0);
+    expect(first.level).toBe(1);
+    expect(first.rounds).toBe(1);
+    first.menu.forEach((s) => expect(s.amount).toBeLessThan(s.exercise.amount.intermediate));
+    at(15).menu.forEach((s) => expect(s.amount).toBe(s.exercise.amount.intermediate));
+    expect(at(17).rounds).toBe(1);
+    expect(at(18).rounds).toBe(2);
+    expect(at(9999).rounds).toBe(3);
+    expect(at(9999).toNext).toBe(0);
+  });
+
+  it('每升一層的總量只增不減', () => {
+    for (const c of ['daily', 'core'] as const) for (let p = 1; p <= MAX_TRAINING_POINTS; p += 1) expect(load(p, c)).toBeGreaterThanOrEqual(load(p - 1, c));
+  });
+
+  it('核心淬煉是十段，左右都做', () => {
+    const m = at(0, 'core').menu;
+    expect(m).toHaveLength(10);
+    expect(m.filter((s) => s.side === 'left')).toHaveLength(2);
+    expect(m.filter((s) => s.side === 'right')).toHaveLength(2);
+  });
+
+  it('感覺太輕鬆升一層、太吃力退一步，停練會退層', () => {
+    expect(rateEffort(addTrainingPoints(0, 1), 'easy')).toBe(3);
+    expect(rateEffort(1, 'hard')).toBe(0);
+    expect(rateEffort(7, 'hard')).toBe(4);
+    expect(restedPoints(9, 9)).toBe(9);
+    expect(restedPoints(9, 10)).toBe(6);
+    expect(restedPoints(9, 45)).toBe(0);
+    expect(restedPoints(9, null)).toBe(9);
   });
 });
 

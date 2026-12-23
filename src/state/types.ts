@@ -40,6 +40,8 @@ export interface Player {
   stepGoal?: number;
   /** 上次評估步數目標的那週（星期一） */
   stepGoalWeek?: DayKey;
+  /** 淬體累進進度：每完成一次加 1（v1.7 起） */
+  trainingPoints?: number;
 }
 
 export interface Cup {

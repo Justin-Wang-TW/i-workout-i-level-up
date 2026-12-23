@@ -3520,3 +3520,68 @@ textarea:focus {
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+
+/* ───────── v1.7 錯誤對比與循序累進 ───────── */
+.demo3d-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.demo3d-pair .demo3d-stage {
+  width: 100%;
+  aspect-ratio: 1;
+}
+.demo3d-stage.bad {
+  border-color: rgba(255, 107, 94, 0.55);
+  background: radial-gradient(closest-side at 50% 62%, rgba(255, 107, 94, 0.14), rgba(8, 14, 20, 0.35));
+}
+.demo3d-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  background: rgba(8, 14, 20, 0.7);
+  pointer-events: none;
+}
+.demo3d-tag.good {
+  color: var(--jade);
+}
+.demo3d-tag.bad {
+  color: #ff8f84;
+}
+.demo3d-faults {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.demo3d-btn.fault[aria-pressed='true'] {
+  color: #ff8f84;
+  border-color: #ff8f84;
+}
+.demo3d-fix {
+  margin: 8px 0 0;
+  text-align: center;
+}
+.demo3d-fix b {
+  color: var(--jade);
+}
+.train-level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.train-level b {
+  color: var(--gold);
+  font-size: 17px;
+}
+.train-level small {
+  font-weight: 400;
+  opacity: 0.7;
+}

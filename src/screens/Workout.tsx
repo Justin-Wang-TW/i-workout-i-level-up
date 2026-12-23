@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react';
-import { DIFFICULTY_LABEL, dailyMenu, estimateMenuMinutes } from '../../packages/game-core/index.ts';
+import { COURSE_LABEL, DIFFICULTY_LABEL, MAX_LEVEL, planMinutes, trainingPlan, type Course, type Effort, type TrainingStep } from '../../packages/game-core/index.ts';
 import { ExerciseDemo } from '../components/ExerciseDemo.tsx';
 import { Panel, ProgressBar } from '../components/ui.tsx';
 import { useGame } from '../state/GameContext.tsx';
-import { completeBodyweight, updatePlayer } from '../state/game.ts';
+import { completeBodyweight, rateBodyweight, trainingPoints, updatePlayer } from '../state/game.ts';
 
-const REST_SECONDS = 30;
+const EFFORTS: { id: Effort; label: string; reply: string }[] = [
+  { id: 'easy', label: '太輕鬆', reply: '好，下次直接加量。' },
+  { id: 'right', label: '剛剛好', reply: '很好，照這個步調慢慢加。' },
+  { id: 'hard', label: '太吃力', reply: '收到，下次先減一點。' },
+];
+
+const stepName = (s: TrainingStep) => `${s.exercise.name}${s.side ? `・${s.side === 'left' ? '左' : '右'}手撐` : ''}`;
 
 type Phase =
   | { kind: 'safety' }
@@ -33,7 +39,13 @@ function useCountdown(seconds: number, running: boolean, onEnd: () => void, rese
 export function Workout({ onClose }: { onClose: () => void }) {
   const { save, today, update, notify } = useGame();
   const player = save.player!;
-  const menu = dailyMenu(today, player.difficulty);
+  const [course, setCourse] = useState<Course>('daily');
+  // 份量在打開時就固定，完成後升層不會改動正在顯示的內容
+  const [points] = useState(() => trainingPoints(save, today));
+  const plan = trainingPlan(today, player.difficulty, points, course);
+  const menu = plan.steps;
+  const [effort, setEffort] = useState<Effort | null>(null);
+  const next = trainingPlan(today, player.difficulty, trainingPoints(save, today), course);
   const [phase, setPhase] = useState<Phase>(player.safetyAcknowledged ? { kind: 'intro' } : { kind: 'safety' });
   const [running, setRunning] = useState(false);
 
@@ -62,10 +74,11 @@ export function Workout({ onClose }: { onClose: () => void }) {
   const endRest = () => {
     if (phase.kind === 'rest') {
       setPhase({ kind: 'exercise', index: phase.next });
-      setRunning(false);
+      // 核心淬煉是間歇訓練，休息完直接開始計時
+      setRunning(course === 'core');
     }
   };
-  const restLeft = useCountdown(REST_SECONDS, phase.kind === 'rest', endRest, phase.kind === 'rest' ? `rest-${phase.next}` : 'none');
+  const restLeft = useCountdown(plan.rest, phase.kind === 'rest', endRest, phase.kind === 'rest' ? `rest-${phase.next}` : 'none');
 
   const doneCount = phase.kind === 'exercise' ? phase.index : phase.kind === 'rest' ? phase.next : phase.kind === 'done' ? menu.length : 0;
 
@@ -77,7 +90,7 @@ export function Workout({ onClose }: { onClose: () => void }) {
             ✕ 離開
           </button>
           <span className="muted">
-            淬體功法・{DIFFICULTY_LABEL[player.difficulty]}
+            {COURSE_LABEL[course]}・{DIFFICULTY_LABEL[player.difficulty]}
           </span>
         </div>
         <ProgressBar value={doneCount} max={menu.length} />
@@ -102,16 +115,32 @@ export function Workout({ onClose }: { onClose: () => void }) {
         )}
 
         {phase.kind === 'intro' && (
-          <Panel title="今日功法" right={<span className="muted">約 {estimateMenuMinutes(menu)} 分鐘</span>}>
+          <Panel title="今日功法" right={<span className="muted">約 {planMinutes(plan)} 分鐘</span>}>
+            <div className="segmented">
+              {(Object.keys(COURSE_LABEL) as Course[]).map((c) => (
+                <button key={c} className={course === c ? 'active' : ''} aria-pressed={course === c} onClick={() => setCourse(c)}>
+                  {COURSE_LABEL[c]}
+                </button>
+              ))}
+            </div>
+            <p className="train-level">
+              <b>
+                第 {plan.level} 層<small> / {MAX_LEVEL}</small>
+              </b>
+              <span>
+                {plan.rounds} 組・每個動作間休息 {plan.rest} 秒
+              </span>
+              <span className="muted">{plan.toNext ? `再練 ${plan.toNext} 次就加量` : '已到最高層'}</span>
+            </p>
             <ol className="menu-list with-demo">
-              {menu.map((m) => (
-                <li key={m.exercise.id}>
-                  <ExerciseDemo id={m.exercise.id} name={m.exercise.name} size="sm" />
-                  <span>{m.exercise.name}</span>
+              {plan.menu.map((m, i) => (
+                <li key={i}>
+                  <ExerciseDemo id={m.exercise.id} name={m.exercise.name} size="sm" mirror={m.side === 'right'} animate={plan.menu.length <= 6} />
+                  <span>{stepName(m)}</span>
                   <span className="mono">
                     {m.amount}
                     {m.exercise.kind === 'seconds' ? ' 秒' : ' 下'}
-                    {m.exercise.perSide ? '（每邊）' : ''}
+                    {m.exercise.perSide && !m.side ? '（每邊）' : ''}
                   </span>
                 </li>
               ))}
@@ -123,9 +152,9 @@ export function Workout({ onClose }: { onClose: () => void }) {
         )}
 
         {phase.kind === 'exercise' && current && (
-          <Panel title={`${phase.index + 1} / ${menu.length}`}>
-            <h2 className="ex-name">{current.exercise.name}</h2>
-            <ExerciseDemo key={current.exercise.id} id={current.exercise.id} name={current.exercise.name} />
+          <Panel title={`${phase.index + 1} / ${menu.length}`} right={plan.rounds > 1 ? <span className="muted">第 {current.round} 組</span> : undefined}>
+            <h2 className="ex-name">{stepName(current)}</h2>
+            <ExerciseDemo key={phase.index} id={current.exercise.id} name={current.exercise.name} mirror={current.side === 'right'} />
             <div className="ex-amount mono">
               {isTimed ? `${exerciseLeft}` : current.amount}
               <small>{isTimed ? ' 秒' : ` 下${current.exercise.perSide ? '（每邊）' : ''}`}</small>
@@ -155,8 +184,13 @@ export function Workout({ onClose }: { onClose: () => void }) {
               {restLeft}
               <small> 秒</small>
             </div>
-            <p>下一個：{menu[phase.next].exercise.name}</p>
-            <ExerciseDemo key={menu[phase.next].exercise.id} id={menu[phase.next].exercise.id} name={menu[phase.next].exercise.name} />
+            <p>下一個：{stepName(menu[phase.next])}</p>
+            <ExerciseDemo
+              key={phase.next}
+              id={menu[phase.next].exercise.id}
+              name={menu[phase.next].exercise.name}
+              mirror={menu[phase.next].side === 'right'}
+            />
             <button className="btn btn-ghost btn-block" onClick={endRest}>
               跳過調息
             </button>
@@ -166,6 +200,29 @@ export function Workout({ onClose }: { onClose: () => void }) {
         {phase.kind === 'done' && (
           <Panel title="【天道】功課圓滿">
             <p>今日淬體功法已修煉完畢，筋骨又堅韌了幾分。前往「任務」領取修為吧！</p>
+            <p className="muted">今天的份量感覺如何？</p>
+            <div className="segmented">
+              {EFFORTS.map((e) => (
+                <button
+                  key={e.id}
+                  className={effort === e.id ? 'active' : ''}
+                  disabled={effort !== null}
+                  onClick={() => {
+                    setEffort(e.id);
+                    update((s) => rateBodyweight(s, today, e.id));
+                  }}
+                >
+                  {e.label}
+                </button>
+              ))}
+            </div>
+            <p className="train-level">
+              <b>
+                下次第 {next.level} 層<small> / {MAX_LEVEL}</small>
+              </b>
+              <span>{next.rounds} 組</span>
+              <span className="muted">{effort ? EFFORTS.find((e) => e.id === effort)!.reply : next.toNext ? `再練 ${next.toNext} 次就加量` : '已到最高層'}</span>
+            </p>
             <button className="btn btn-primary btn-block" onClick={onClose}>
               返回
             </button>

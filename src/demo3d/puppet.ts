@@ -1,7 +1,7 @@
 // 示範用的練功人偶：比例接近真人的玉白關節人偶，頂著修士的髮髻、繫著衣色腰帶。
 // 每一節是獨立的剛體，由 pose() 依骨架擺放；鍛鍊到的部位會發光。
 import * as THREE from 'three';
-import { BONE, type Muscle, type Skeleton3, type V3 } from './motion.ts';
+import { BONE, type Frame, type Muscle, type Skeleton3, type V3 } from './motion.ts';
 
 const V = (p: V3) => new THREE.Vector3(...p);
 
@@ -27,7 +27,7 @@ export interface Puppet {
   root: THREE.Group;
   pose: (s: Skeleton3) => void;
   /** 設定發光的部位與亮度（0–1） */
-  glow: (on: Muscle[], level: number) => void;
+  glow: (on: Muscle[], level: number, bad?: boolean) => void;
   tint: (hair: string, sash: string) => void;
 }
 
@@ -39,7 +39,7 @@ export function buildPuppet(): Puppet {
   const gold = new THREE.MeshStandardMaterial({ color: '#d9a85c', roughness: 0.35, metalness: 0.35 });
   const hair = new THREE.MeshStandardMaterial({ color: '#e9e6e4', roughness: 0.55 });
   const sash = new THREE.MeshStandardMaterial({ color: '#5fb8a4', roughness: 0.8 });
-  const muscle = Object.fromEntries((['chest', 'shoulder', 'arm', 'abs', 'back', 'glute', 'thigh', 'calf'] as Muscle[]).map((m) => [m, skin()])) as Record<Muscle, THREE.MeshStandardMaterial>;
+  const muscle = Object.fromEntries((['chest', 'shoulder', 'arm', 'abs', 'back', 'glute', 'thigh', 'calf', 'neck'] as Muscle[]).map((m) => [m, skin()])) as Record<Muscle, THREE.MeshStandardMaterial>;
 
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, at: V3 = [0, 0, 0], scale: V3 = [1, 1, 1]) => {
     const o = new THREE.Mesh(g, m);
@@ -73,7 +73,7 @@ export function buildPuppet(): Puppet {
     mesh(ball, muscle.chest, chest, [3.4, 13, z * 4.2], [3.2, 4.4, 5.1]);
     mesh(ball, muscle.back, chest, [-3.2, 11, z * 4.4], [3.9, 7.6, 4.7]);
   }
-  mesh(new THREE.CylinderGeometry(2.9, 3.3, 7, 24), joint, chest, [0, 23, 0]);
+  mesh(new THREE.CylinderGeometry(2.9, 3.3, 7, 24), muscle.neck, chest, [0, 23, 0]);
   const headG = group();
   // 頭：頸根在原點
   mesh(ball, plain, headG, [0.6, 14, 0], [6.5, 8, 6]);
@@ -134,41 +134,33 @@ export function buildPuppet(): Puppet {
     o.quaternion.setFromRotationMatrix(basis);
     o.position.set(...at);
   };
-  const spin = (o: THREE.Object3D, at: V3, deg: number) => {
-    o.position.set(...at);
-    o.rotation.set(0, 0, (-deg * Math.PI) / 180);
-  };
-  const fwd = new THREE.Vector3();
-  const facing = (deg: number) => fwd.set(Math.cos((deg * Math.PI) / 180), -Math.sin((deg * Math.PI) / 180), 0);
+  const seat = (o: THREE.Object3D, at: V3, f: Frame) => place(o, at, V(f.up), V(f.front));
 
   const pose = (s: Skeleton3) => {
-    spin(pelvis, s.hip, s.pitch.pelvis);
-    spin(waist, s.hip, s.pitch.waist);
-    spin(chest, s.waist, s.pitch.chest);
-    spin(headG, s.neck, s.pitch.head);
+    seat(pelvis, s.hip, s.frame.pelvis);
+    seat(waist, s.hip, s.frame.waist);
+    seat(chest, s.waist, s.frame.chest);
+    seat(headG, s.neck, s.frame.head);
     for (const i of [0, 1] as const) {
       const [hip, knee, ankle] = [V(s.hips[i]), V(s.knees[i]), V(s.ankles[i])];
       const thigh = hip.clone().sub(knee);
       const shin = knee.clone().sub(ankle);
       // 膝蓋彎曲時，前方就是彎曲的方向；伸直時改用骨盆的正面，兩者平滑銜接
       const bend = thigh.clone().normalize().sub(shin.clone().normalize()).negate();
-      const front = facing(s.pitch.pelvis).clone().multiplyScalar(0.35).add(bend);
+      const front = V(s.frame.pelvis.front).multiplyScalar(0.35).add(bend);
       place(thighs[i], s.hips[i], thigh, front);
       place(shins[i], s.knees[i], shin, front);
-      const t = (s.toe[i] * Math.PI) / 180;
-      const out = (i === 0 ? 1 : -1) * 0.16;
-      const toeDir = new THREE.Vector3(Math.cos(t), -Math.sin(t), out);
-      place(feet[i], s.ankles[i], new THREE.Vector3(Math.sin(t), Math.cos(t), 0), toeDir);
+      seat(feet[i], s.ankles[i], s.feet[i]);
       const [sh, el, wr] = [V(s.shoulders[i]), V(s.elbows[i]), V(s.wrists[i])];
       const up = sh.clone().sub(el);
       const fore = el.clone().sub(wr);
-      const chestFront = facing(s.pitch.chest).clone();
+      const chestFront = V(s.frame.chest.front);
       place(uppers[i], s.shoulders[i], up, chestFront);
       place(fores[i], s.elbows[i], fore, chestFront);
       // 手腕貼近地面時手掌攤平，其他時候順著前臂
       const flat = 1 - THREE.MathUtils.smoothstep(s.wrists[i][1], BONE.wrist + 0.4, BONE.wrist + 6);
       const along = fore.clone().normalize().negate();
-      const dir = along.lerp(new THREE.Vector3(1, 0, 0), flat);
+      const dir = along.lerp(V(s.palms[i]), flat);
       const back = new THREE.Vector3(0, 0, i === 0 ? 1 : -1).lerp(new THREE.Vector3(0, 1, 0), Math.max(flat, 0.001));
       const x = dir.normalize();
       const y = back.addScaledVector(x, -back.dot(x));
@@ -179,14 +171,17 @@ export function buildPuppet(): Puppet {
   const jade = new THREE.Color('#2fe0a0');
   const base = new THREE.Color('#efe3d3');
   const lit = new THREE.Color('#a9f0cf');
+  const red = new THREE.Color('#ff3b30');
+  const redLit = new THREE.Color('#ffb0a6');
+  const wood = new THREE.Color('#5b4038');
   return {
     root,
     pose,
-    glow: (on, level) => {
+    glow: (on, level, bad) => {
       for (const [name, m] of Object.entries(muscle) as [Muscle, THREE.MeshStandardMaterial][]) {
         const k = on.includes(name) ? 1 : 0;
-        m.color.copy(base).lerp(lit, k);
-        m.emissive.copy(jade);
+        m.color.copy(name === 'neck' ? wood : base).lerp(bad ? redLit : lit, k);
+        m.emissive.copy(bad ? red : jade);
         m.emissiveIntensity = k * (0.22 + 0.3 * level);
       }
     },

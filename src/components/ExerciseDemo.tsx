@@ -20,21 +20,28 @@ const VIEWS = [
 /** 轉到目標角度，走最近的方向 */
 const turn = (from: number, to: number, k: number) => from + ((((to - from) % 360) + 540) % 360 - 180) * k;
 
-export function ExerciseDemo({ id, name, size = 'lg' }: { id: string; name: string; size?: 'sm' | 'lg' }) {
+export function ExerciseDemo({ id, name, size = 'lg', mirror = false, animate = true }: { id: string; name: string; size?: 'sm' | 'lg'; mirror?: boolean; animate?: boolean }) {
   const { save } = useGame();
   const look = save.player?.look;
   const hair = look?.hairColor ?? '#c9ccd6';
   const sash = look?.robe ?? '#e9e4d8';
   const move = MOVES3[id];
   const lg = size === 'lg';
+  // 換邊時人偶左右對調，視角也要跟著對調
+  const facing = mirror ? -1 : 1;
 
   const canvas = useRef<HTMLCanvasElement>(null);
+  const wrong = useRef<HTMLCanvasElement>(null);
+  /** 正在對照第幾個常見錯誤；null 為只看標準動作 */
+  const [fault, setFault] = useState<number | null>(null);
   const [failed, setFailed] = useState(broken);
-  const [playing, setPlaying] = useState(() => !still());
+  // 清單很長時縮圖只畫一張靜止姿勢，不持續耗電
+  const frozen = () => !animate || still();
+  const [playing, setPlaying] = useState(() => !frozen());
   const [slow, setSlow] = useState(false);
-  const [cue, setCue] = useState(() => (move ? cueAt(move, still() ? move.still : 0) : 0));
+  const [cue, setCue] = useState(() => (move ? cueAt(move, frozen() ? move.still : 0) : 0));
   // 每一格都會變的數值放在 ref，不觸發重新渲染
-  const live = useRef({ phase: move && still() ? move.still : 0, yaw: move?.view ?? 0, goal: null as number | null, drag: null as number | null, dirty: true });
+  const live = useRef({ phase: move && frozen() ? move.still : 0, yaw: (move?.view ?? 0) * facing, goal: null as number | null, drag: null as number | null, dirty: true });
 
   useEffect(() => {
     if (!move || failed) return;
@@ -59,16 +66,20 @@ export function ExerciseDemo({ id, name, size = 'lg' }: { id: string; name: stri
         if (Math.abs(turn(s.yaw, s.goal, 1) - s.yaw) < 0.3) s.goal = null;
       }
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const [w, h] = [Math.round(c.clientWidth * dpr), Math.round(c.clientHeight * dpr)];
-      if (!w || !h) return;
-      if (c.width !== w || c.height !== h) {
-        c.width = w;
-        c.height = h;
-        s.dirty = true;
+      const views = wrong.current && fault !== null ? [c, wrong.current] : [c];
+      for (const v of views) {
+        const [w, h] = [Math.round(v.clientWidth * dpr), Math.round(v.clientHeight * dpr)];
+        if (!w || !h) return;
+        if (v.width !== w || v.height !== h) {
+          v.width = w;
+          v.height = h;
+          s.dirty = true;
+        }
       }
       if (!playing && s.goal === null && s.drag === null && !s.dirty) return;
       try {
-        stage.drawDemo(c, { id, phase: s.phase, yaw: s.yaw, hair, sash, pulse: playing ? 0.5 + 0.5 * Math.sin(now / 420) : 0.6, footer: lg ? 0.16 : 0 });
+        const shot = { id, phase: s.phase, yaw: s.yaw, hair, sash, mirror, pulse: playing ? 0.5 + 0.5 * Math.sin(now / 420) : 0.6, footer: lg && fault === null ? 0.16 : 0 };
+        views.forEach((v, i) => stage!.drawDemo(v, i ? { ...shot, fault: fault! } : shot));
         s.dirty = false;
         retried = false;
       } catch {
@@ -103,7 +114,7 @@ export function ExerciseDemo({ id, name, size = 'lg' }: { id: string; name: stri
       off = true;
       cancelAnimationFrame(raf);
     };
-  }, [id, move, failed, playing, slow, lg, hair, sash]);
+  }, [id, move, failed, playing, slow, lg, hair, sash, mirror, fault]);
 
   if (!move) return null;
   if (failed) return <ExerciseDemoFlat id={id} name={name} size={size} />;
@@ -125,22 +136,51 @@ export function ExerciseDemo({ id, name, size = 'lg' }: { id: string; name: stri
     live.current.dirty = true;
   };
 
+  const spin = { onPointerDown: down, onPointerMove: drag, onPointerUp: release, onPointerCancel: release };
+  const compare = (n: number | null) => {
+    setFault(n);
+    live.current.goal = (n === null ? move.view : move.faults[n].view) * facing;
+  };
+  const bad = fault === null ? null : move.faults[fault];
+
   return (
     <div className="demo3d">
-      <div className="demo3d-stage">
-        <canvas
-          ref={canvas}
-          role="img"
-          aria-label={`${name}立體動作示範`}
-          onPointerDown={down}
-          onPointerMove={drag}
-          onPointerUp={release}
-          onPointerCancel={release}
-        />
-        <span className="demo3d-muscles">鍛鍊：{move.muscles.map((m) => MUSCLE_LABEL[m]).join('・')}</span>
-        <span className="demo3d-hint">↔ 拖曳旋轉</span>
-        <p className="demo3d-cue">{move.cues[cue].text}</p>
+      <div className={bad ? 'demo3d-pair' : undefined}>
+        <div className="demo3d-stage">
+          <canvas ref={canvas} role="img" aria-label={`${name}標準動作示範`} {...spin} />
+          {bad ? (
+            <span className="demo3d-tag good">✓ 標準</span>
+          ) : (
+            <>
+              <span className="demo3d-muscles">鍛鍊：{move.muscles.map((m) => MUSCLE_LABEL[m]).join('・')}</span>
+              <span className="demo3d-hint">↔ 拖曳旋轉</span>
+              <p className="demo3d-cue">{move.cues[cue].text}</p>
+            </>
+          )}
+        </div>
+        {bad && (
+          <div className="demo3d-stage bad">
+            <canvas ref={wrong} role="img" aria-label={`${name}錯誤示範：${bad.label}`} {...spin} />
+            <span className="demo3d-tag bad">✕ 錯誤</span>
+          </div>
+        )}
       </div>
+      <div className="demo3d-faults" role="group" aria-label="常見錯誤對比">
+        <button type="button" className="demo3d-btn" aria-pressed={fault === null} onClick={() => compare(null)}>
+          標準動作
+        </button>
+        {move.faults.map((f, i) => (
+          <button key={f.label} type="button" className="demo3d-btn fault" aria-pressed={fault === i} onClick={() => compare(i)}>
+            ✕ {f.label}
+          </button>
+        ))}
+      </div>
+      {bad && (
+        <p className="demo3d-fix" aria-live="polite">
+          <b>改正：</b>
+          {bad.fix}
+        </p>
+      )}
       <div className="demo3d-bar">
         <button type="button" className="demo3d-btn" aria-label={playing ? '暫停示範' : '播放示範'} onClick={() => setPlaying((p) => !p)}>
           {playing ? '❚❚' : '▶'}
@@ -176,7 +216,7 @@ export function ExerciseDemo({ id, name, size = 'lg' }: { id: string; name: stri
               type="button"
               className="demo3d-btn"
               onClick={() => {
-                live.current.goal = v.yaw;
+                live.current.goal = v.yaw * facing;
               }}
             >
               {v.name}

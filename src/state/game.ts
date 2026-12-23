@@ -1,6 +1,10 @@
 // 遊戲狀態的純函式：所有修改都回傳新的 SaveData，方便測試與日後搬到雲端。
 import {
   GAME_CONFIG,
+  addTrainingPoints,
+  diffDays,
+  rateEffort,
+  restedPoints,
   currentStreak,
   daysOfWeek,
   emptyDay,
@@ -19,6 +23,7 @@ import {
   type DayActivity,
   type MealId,
   type DayKey,
+  type Effort,
   type WeeklyQuestCode,
   type Workout,
 } from '../../packages/game-core/index.ts';
@@ -216,7 +221,25 @@ export function removeWorkout(save: SaveData, day: DayKey, start: string): SaveD
 }
 
 export function completeBodyweight(save: SaveData, day: DayKey): SaveData {
-  return withDay(save, day, (log) => ({ ...log, bodyweightDone: true }));
+  if (getDayLog(save, day).bodyweightDone) return save;
+  const points = addTrainingPoints(trainingPoints(save, day), 1);
+  return withDay(updatePlayer(save, { trainingPoints: points }), day, (log) => ({ ...log, bodyweightDone: true }));
+}
+
+/** 目前的淬體累進進度；停練太久會自動退回較輕的份量 */
+export function trainingPoints(save: SaveData, day: DayKey): number {
+  const last = Object.keys(save.days)
+    .filter((k) => k < day && save.days[k].bodyweightDone)
+    .sort()
+    .at(-1);
+  // 今天已完成時，進度已經結算過
+  const gap = !last || getDayLog(save, day).bodyweightDone ? null : diffDays(last, day);
+  return restedPoints(save.player?.trainingPoints ?? 0, gap);
+}
+
+/** 完成後回報感覺，調整下次的份量 */
+export function rateBodyweight(save: SaveData, day: DayKey, effort: Effort): SaveData {
+  return updatePlayer(save, { trainingPoints: rateEffort(trainingPoints(save, day), effort) });
 }
 
 /** 用膳打卡：只有在時段內、且當天還沒打過卡才會寫入 */
