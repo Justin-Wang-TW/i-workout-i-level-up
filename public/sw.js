@@ -1,6 +1,6 @@
 // 簡易 Service Worker：讓加入主畫面的網頁可以離線開啟。
 // 每次發佈新版時把 VERSION 加 1，舊快取就會被清除。
-const VERSION = 'v14';
+const VERSION = 'v15';
 const CACHE = `iwlu-${VERSION}`;
 
 self.addEventListener('install', (event) => {
@@ -14,7 +14,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== 'iwlu-figures').map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

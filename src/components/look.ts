@@ -5,7 +5,11 @@ import type { AvatarId } from '../state/types.ts';
 export type FigureStyle = 'chibi' | 'classic';
 export type HairStyle = 'bun' | 'twin' | 'ponytail' | 'long' | 'short';
 export type FaceId = 'calm' | 'smile' | 'bright';
-export type OrnamentId = 'none' | 'ribbon' | 'lotus' | 'mark' | 'leaf';
+export type OrnamentId = 'none' | 'ribbon' | 'lotus' | 'mark' | 'leaf' | 'crown';
+/** 衣裝款式 */
+export type OutfitId = 'robe' | 'warrior' | 'immortal';
+/** 背飾 */
+export type BackId = 'none' | 'sword' | 'umbrella' | 'ribbon';
 export type CompanionId = 'none' | 'crane' | 'fox' | 'cloud' | 'koi';
 export type SceneId = 'cloud_peak' | 'bamboo' | 'moon_lake' | 'cave' | 'thunder' | 'sky_palace';
 
@@ -14,6 +18,8 @@ export interface Look {
   hair: HairStyle;
   hairColor: string;
   robe: string;
+  outfit: OutfitId;
+  back: BackId;
   face: FaceId;
   ornament: OrnamentId;
   companion: CompanionId;
@@ -46,6 +52,20 @@ export const ORNAMENTS: { id: OrnamentId; name: string }[] = [
   { id: 'lotus', name: '蓮花冠' },
   { id: 'mark', name: '眉心花鈿' },
   { id: 'leaf', name: '青葉簪' },
+  { id: 'crown', name: '鎏金髮冠' },
+];
+
+export const OUTFITS: { id: OutfitId; name: string }[] = [
+  { id: 'robe', name: '錦紋道袍' },
+  { id: 'warrior', name: '江湖勁裝' },
+  { id: 'immortal', name: '廣袖仙衣' },
+];
+
+export const BACKS: { id: BackId; name: string }[] = [
+  { id: 'none', name: '無' },
+  { id: 'sword', name: '背負古劍' },
+  { id: 'umbrella', name: '油紙傘' },
+  { id: 'ribbon', name: '披帛仙綾' },
 ];
 
 export const COMPANIONS: { id: CompanionId; name: string }[] = [
@@ -86,6 +106,8 @@ export function defaultLook(avatar: AvatarId): Look {
     hair: 'bun',
     hairColor: HAIR_COLORS[0],
     robe: ROBE_COLORS[0],
+    outfit: 'robe',
+    back: 'none',
     face: 'calm',
     ornament: 'none',
     companion: 'none',
