@@ -65,10 +65,11 @@ export function useBattle({ move, trail, paused, onHit }: { move: Move; trail?: 
     let nextHit = 0;
     let nextCue = 0;
     let x = 0;
-    // 妖物的擊退（彈簧）、閃白與畫面震動
+    // 妖物的擊退（彈簧）、閃白、吃痛表情與畫面震動
     let push = 0;
     let pushV = 0;
     let flash = 0;
+    let ouch = 0;
     let shake = 0;
     let dirty = false;
     let live: Playing[] = [];
@@ -102,6 +103,7 @@ export function useBattle({ move, trail, paused, onHit }: { move: Move; trail?: 
         if (crit && !move.cues.some((c) => c.at === 'foe' || c.fx === 'groundSlam')) spawn({ fx: 'critHit', at: 'foe' });
         freeze = h.stop;
         flash = 0.1;
+        ouch = h.finisher ? 0.42 : 0.26;
         shake = h.finisher ? 0.22 : 0.08;
         pushV = h.push * 28;
         onHit(h, crit);
@@ -135,6 +137,7 @@ export function useBattle({ move, trail, paused, onHit }: { move: Move; trail?: 
       P.style.transform = `translate(${x.toFixed(1)}px, ${(-s.y).toFixed(1)}px)`;
       F.style.transform = `translateX(${push.toFixed(1)}px) rotate(${(push * 0.35).toFixed(1)}deg)`;
       F.style.filter = flash > 0 ? 'brightness(2.4) saturate(0.4)' : '';
+      F.classList.toggle('is-hurt', ouch > 0);
       const amp = shake > 0 ? Math.ceil(shake * 14) : 0;
       S.style.transform = amp ? `translate(${(Math.random() * 2 - 1) * amp}px, ${(Math.random() * 2 - 1) * amp}px)` : '';
       if (!live.length && !dirty) return;
@@ -151,6 +154,7 @@ export function useBattle({ move, trail, paused, onHit }: { move: Move; trail?: 
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
       flash -= dt;
+      ouch -= dt;
       shake -= dt;
       // 命中停頓：人物、妖物、特效一起定住
       if (freeze > 0) freeze -= dt;
@@ -165,6 +169,7 @@ export function useBattle({ move, trail, paused, onHit }: { move: Move; trail?: 
       figure.current?.show('guard');
       for (const el of [S, P, F]) el.style.transform = '';
       F.style.filter = '';
+      F.classList.remove('is-hurt');
       ctx.clearRect(0, 0, C.width, C.height);
     };
   }, [move, trail, paused, onHit]);
