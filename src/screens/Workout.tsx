@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DIFFICULTY_LABEL, dailyMenu, estimateMenuMinutes } from '../../packages/game-core/index.ts';
+import { ExerciseDemo } from '../components/ExerciseDemo.tsx';
 import { Panel, ProgressBar } from '../components/ui.tsx';
 import { useGame } from '../state/GameContext.tsx';
 import { completeBodyweight, updatePlayer } from '../state/game.ts';
@@ -102,9 +103,10 @@ export function Workout({ onClose }: { onClose: () => void }) {
 
         {phase.kind === 'intro' && (
           <Panel title="今日功法" right={<span className="muted">約 {estimateMenuMinutes(menu)} 分鐘</span>}>
-            <ol className="menu-list">
+            <ol className="menu-list with-demo">
               {menu.map((m) => (
                 <li key={m.exercise.id}>
+                  <ExerciseDemo id={m.exercise.id} name={m.exercise.name} size="sm" />
                   <span>{m.exercise.name}</span>
                   <span className="mono">
                     {m.amount}
@@ -123,6 +125,7 @@ export function Workout({ onClose }: { onClose: () => void }) {
         {phase.kind === 'exercise' && current && (
           <Panel title={`${phase.index + 1} / ${menu.length}`}>
             <h2 className="ex-name">{current.exercise.name}</h2>
+            <ExerciseDemo key={current.exercise.id} id={current.exercise.id} name={current.exercise.name} />
             <div className="ex-amount mono">
               {isTimed ? `${exerciseLeft}` : current.amount}
               <small>{isTimed ? ' 秒' : ` 下${current.exercise.perSide ? '（每邊）' : ''}`}</small>
@@ -153,6 +156,7 @@ export function Workout({ onClose }: { onClose: () => void }) {
               <small> 秒</small>
             </div>
             <p>下一個：{menu[phase.next].exercise.name}</p>
+            <ExerciseDemo key={menu[phase.next].exercise.id} id={menu[phase.next].exercise.id} name={menu[phase.next].exercise.name} />
             <button className="btn btn-ghost btn-block" onClick={endRest}>
               跳過調息
             </button>

@@ -3288,6 +3288,78 @@ textarea:focus {
   height: 4px;
 }
 
+/* ───── 淬體功法：動作示範動畫 ───── */
+.exercise-demo {
+  display: block;
+  overflow: visible;
+}
+.exercise-demo.lg {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  margin: 4px auto 8px;
+  background: radial-gradient(closest-side at 50% 60%, rgba(95, 212, 176, 0.1), transparent);
+  border-radius: var(--radius);
+}
+.exercise-demo.sm {
+  width: 80px;
+  height: 60px;
+  flex: none;
+  background: rgba(95, 212, 176, 0.06);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.demo-ground {
+  fill: rgba(95, 212, 176, 0.08);
+}
+.demo-ground-line {
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.demo-limb {
+  stroke: var(--jade);
+  stroke-width: 6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px var(--jade-soft));
+}
+.demo-limb.torso {
+  stroke-width: 7;
+}
+.demo-limb.far {
+  stroke: #2f7f6a;
+  filter: none;
+}
+.demo-head {
+  fill: var(--bg-2);
+  stroke: var(--gold);
+  stroke-width: 3;
+  filter: drop-shadow(0 0 4px var(--gold-soft));
+}
+.menu-list.with-demo {
+  list-style: none;
+  padding-left: 0;
+}
+.menu-list.with-demo li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.menu-list.with-demo li span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.exercise-demo.sm .demo-limb {
+  stroke-width: 9;
+  filter: none;
+}
+.exercise-demo.sm .demo-limb.torso {
+  stroke-width: 10;
+}
+.exercise-demo.sm .demo-head {
+  stroke-width: 4.5;
+  filter: none;
+}
+
 /* ───────── v1.4 紙娃娃衣櫥 ───────── */
 .figure-in {
   animation: figure-in 0.45s ease-out;
