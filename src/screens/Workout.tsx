@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { COURSE_LABEL, DIFFICULTY_LABEL, MAX_LEVEL, planMinutes, trainingPlan, type Course, type Effort, type TrainingStep } from '../../packages/game-core/index.ts';
+import { COURSE_LABEL, DIFFICULTY_LABEL, MAX_LEVEL, planMinutes, restBefore, trainingPlan, type Course, type Effort, type TrainingStep } from '../../packages/game-core/index.ts';
 import { ExerciseDemo } from '../components/ExerciseDemo.tsx';
 import { Panel, ProgressBar } from '../components/ui.tsx';
 import { useGame } from '../state/GameContext.tsx';
@@ -78,7 +78,7 @@ export function Workout({ onClose }: { onClose: () => void }) {
       setRunning(course === 'core');
     }
   };
-  const restLeft = useCountdown(plan.rest, phase.kind === 'rest', endRest, phase.kind === 'rest' ? `rest-${phase.next}` : 'none');
+  const restLeft = useCountdown(phase.kind === 'rest' ? restBefore(plan, phase.next) : 0, phase.kind === 'rest', endRest, phase.kind === 'rest' ? `rest-${phase.next}` : 'none');
 
   const doneCount = phase.kind === 'exercise' ? phase.index : phase.kind === 'rest' ? phase.next : phase.kind === 'done' ? menu.length : 0;
 
@@ -128,7 +128,7 @@ export function Workout({ onClose }: { onClose: () => void }) {
                 第 {plan.level} 層<small> / {MAX_LEVEL}</small>
               </b>
               <span>
-                {plan.rounds} 組・每個動作間休息 {plan.rest} 秒
+                {plan.rounds} 組・每個動作間休息 {plan.rest} 秒{plan.rounds > 1 && plan.roundRest !== plan.rest ? `，換組休息 ${plan.roundRest} 秒` : ''}
               </span>
               <span className="muted">{plan.toNext ? `再練 ${plan.toNext} 次就加量` : '已到最高層'}</span>
             </p>

@@ -9,6 +9,7 @@ import {
   rateEffort,
   restedPoints,
   trainingPlan,
+  restBefore,
   dayCountsForStreak,
   dayKeyOf,
   emptyDay,
@@ -267,6 +268,15 @@ describe('淬體循序累進', () => {
 
   it('每升一層的總量只增不減', () => {
     for (const c of ['daily', 'core'] as const) for (let p = 1; p <= MAX_TRAINING_POINTS; p += 1) expect(load(p, c)).toBeGreaterThanOrEqual(load(p - 1, c));
+  });
+
+  it('核心淬煉換組時休息較久，其他時候照一般休息', () => {
+    const p = at(MAX_TRAINING_POINTS, 'core');
+    expect(p.rounds).toBe(3);
+    expect(p.steps.map((_, i) => restBefore(p, i)).filter((r) => r === 60)).toHaveLength(2);
+    expect(restBefore(p, 0)).toBe(0);
+    expect(restBefore(p, 1)).toBe(p.rest);
+    expect(restBefore(p, p.menu.length)).toBe(60);
   });
 
   it('核心淬煉是十段，左右都做', () => {
