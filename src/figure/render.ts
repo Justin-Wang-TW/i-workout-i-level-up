@@ -2,15 +2,17 @@
 // 畫完存成圖，之後動畫只移動圖片，不會一直耗電。
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { buildArm, buildBody, buildCushion, palette } from './body.ts';
+import { buildBody, buildCushion } from './body.ts';
 import { buildHead } from './head.ts';
 import { buildCompanion, buildIcon, buildRelic, buildTreasure } from './items.ts';
 import { env } from './materials.ts';
-import type { FigureSpec, Pose } from './spec.ts';
+import { STRIKE_BOX, type FigureSpec, type Pose } from './spec.ts';
+import { buildStrike } from './strike.ts';
 
 const W = 200;
 const H = 220;
-const PASSES = 14;
+/** 戰鬥動作一格只停留不到半秒，少畫幾次就夠柔和 */
+const passesOf = (spec: FigureSpec) => (spec.kind === 'strike' ? 9 : 14);
 const DOME = 3;
 
 let gl: THREE.WebGLRenderer | null = null;
@@ -105,12 +107,9 @@ function build(spec: FigureSpec): THREE.Group {
       }
       break;
     }
-    case 'arm': {
-      const A = buildArm(palette(spec.robe, spec.robeGear), spec.outfit, spec.avatar);
-      pose(A, 'fight');
-      G.add(A);
+    case 'strike':
+      G.add(buildStrike(spec));
       break;
-    }
     case 'treasure':
       G.add(buildTreasure(spec.avatar));
       break;
@@ -143,8 +142,10 @@ const nextTask = () => new Promise<void>((r) => setTimeout(r, 0));
 export async function renderFigure(spec: FigureSpec): Promise<Blob> {
   const r = renderer();
   const icon = spec.kind === 'icon';
-  const w = icon ? 256 : 720;
-  const h = icon ? 256 : Math.round((w * H) / W);
+  const strike = spec.kind === 'strike';
+  const w = icon ? 256 : strike ? 912 : 720;
+  const h = icon ? 256 : strike ? Math.round((w * STRIKE_BOX.h) / STRIKE_BOX.w) : Math.round((w * H) / W);
+  const PASSES = passesOf(spec);
   const model = build(spec);
   const scene = new THREE.Scene();
   scene.add(model);
@@ -161,6 +162,11 @@ export async function renderFigure(spec: FigureSpec): Promise<Blob> {
     half = (Math.max(size.x, size.y) / 2) * 1.12 + size.z * 0.06;
   }
   const dist = half / Math.tan(((fov / 2) * Math.PI) / 180);
+  if (strike) {
+    // 鏡頭位置與立繪相同，只是取景範圍變大
+    cam.fov = (Math.atan(STRIKE_BOX.h / 2 / dist) * 360) / Math.PI;
+    center.y = H - (STRIKE_BOX.y + STRIKE_BOX.h / 2);
+  }
   cam.near = dist * 0.4;
   cam.far = dist * 2;
   cam.updateProjectionMatrix();

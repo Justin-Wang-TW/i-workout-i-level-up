@@ -2814,13 +2814,18 @@ textarea:focus {
   line-height: 0;
   z-index: 2;
 }
-.arena-player.fighting {
-  animation: lunge 0.9s ease-in-out infinite;
+.arena-player,
+.m-react {
+  will-change: transform;
 }
-@keyframes lunge {
-  0%, 55%, 100% { transform: translateX(0); }
-  70% { transform: translateX(22px) rotate(4deg); }
-  80% { transform: translateX(16px); }
+/* 出招特效：一格特效像素等於 2 個畫面像素，保持像素畫的銳利 */
+.arena-fx {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 3;
 }
 .arena-monster {
   position: absolute;
@@ -2863,9 +2868,6 @@ textarea:focus {
   animation: m-aura 1.4s ease-in-out infinite;
   transform-origin: 50px 52px;
 }
-.m-hit {
-  animation: m-hit 0.9s ease-out;
-}
 .m-dying {
   position: absolute;
   bottom: 0;
@@ -2887,13 +2889,6 @@ textarea:focus {
   0%, 100% { opacity: 0.12; transform: scale(1); }
   50% { opacity: 0.28; transform: scale(1.06); }
 }
-@keyframes m-hit {
-  0%, 68% { transform: translateX(0); filter: none; }
-  72% { transform: translateX(10px); filter: brightness(2.2) saturate(0.4); }
-  78% { transform: translateX(-6px); filter: brightness(1.6); }
-  86% { transform: translateX(3px); filter: none; }
-  100% { transform: translateX(0); }
-}
 @keyframes m-die {
   0% { opacity: 1; transform: translateY(0) rotate(0) scale(1); filter: brightness(2); }
   100% { opacity: 0; transform: translateY(14px) rotate(18deg) scale(0.7); filter: grayscale(1); }
@@ -2906,46 +2901,6 @@ textarea:focus {
   from { opacity: 0.75; }
   to { opacity: 1; }
 }
-.qi-bolt {
-  position: absolute;
-  left: 30%;
-  bottom: 34%;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #fffbe6 0%, #8ff0d0 45%, rgba(95, 212, 176, 0) 70%);
-  box-shadow: 0 0 14px #5fd4b0;
-  opacity: 0;
-  z-index: 3;
-  animation: qi-fly 0.9s ease-in;
-}
-.qi-bolt.crit {
-  background: radial-gradient(circle, #fff 0%, #ffd56b 45%, rgba(227, 192, 107, 0) 70%);
-  box-shadow: 0 0 18px #e3c06b;
-  transform: scale(1.5);
-}
-@keyframes qi-fly {
-  0%, 55% { opacity: 0; left: 30%; }
-  60% { opacity: 1; }
-  74% { opacity: 1; left: 66%; }
-  80%, 100% { opacity: 0; left: 70%; }
-}
-.slash {
-  position: absolute;
-  right: 18%;
-  bottom: 26%;
-  width: 70px;
-  height: 70px;
-  opacity: 0;
-  z-index: 4;
-  pointer-events: none;
-  animation: slash 0.9s ease-out;
-}
-@keyframes slash {
-  0%, 68% { opacity: 0; transform: scale(0.6) rotate(-20deg); }
-  74% { opacity: 1; transform: scale(1.1) rotate(0); }
-  90%, 100% { opacity: 0; transform: scale(1.2) rotate(8deg); }
-}
 .dmg-num {
   position: absolute;
   top: 42%;
@@ -2957,15 +2912,16 @@ textarea:focus {
   opacity: 0;
   z-index: 5;
   pointer-events: none;
-  animation: dmg-float 0.9s ease-out;
+  animation: dmg-float 0.7s ease-out;
 }
 .dmg-num.crit {
   color: #ffd56b;
   font-size: 24px;
 }
 @keyframes dmg-float {
-  0%, 70% { opacity: 0; transform: translate(-50%, 0) scale(0.7); }
-  76% { opacity: 1; transform: translate(-50%, -6px) scale(1.15); }
+  0% { opacity: 1; transform: translate(-50%, 0) scale(1.5); }
+  18% { opacity: 1; transform: translate(-50%, -6px) scale(1); }
+  60% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -34px) scale(1); }
 }
 .arena-full {
