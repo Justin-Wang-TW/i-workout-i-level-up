@@ -1,13 +1,14 @@
 // 原創立體 Q版修士（紙娃娃）：本體、衣裝、髮型、配件由 src/figure 的零件組成，
 // 畫成透明圖片後疊在 SVG 裡；吐納、出招與境界特效都在這一層播放。
-import { useId, type ReactNode } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import type { GearSlot, RealmId } from '../../packages/game-core/index.ts';
-import { ARM_PIVOT, type FigureSpec } from '../figure/spec.ts';
+import type { FigureSpec, StrikeFrame } from '../figure/spec.ts';
 import { useFigureImage } from '../figure/useFigure.ts';
 import type { AvatarId } from '../state/types.ts';
 import { ChibiFlat } from './ChibiFlat.tsx';
 import { REALM_COLOR } from './Cultivator.tsx';
 import type { Look } from './look.ts';
+import { StrikeFrames, useStrikeImages, type StrikeHandle } from './StrikeFrames.tsx';
 
 const ORDER: RealmId[] = ['qi', 'foundation', 'core', 'nascent', 'spirit', 'tribulation', 'ascension'];
 const atLeast = (realm: RealmId, min: RealmId) => ORDER.indexOf(realm) >= ORDER.indexOf(min);
@@ -26,41 +27,38 @@ export interface ChibiProps {
   showCompanion?: boolean;
   /** sit：盤坐吐納；fight：站立持劍戰鬥（降妖用） */
   pose?: 'sit' | 'fight';
+  /** fight：會用到的姿勢（第一個是待機），以及切換姿勢的控制 */
+  frames?: StrikeFrame[];
+  weapon?: 'sword' | 'talisman';
+  strikeRef?: Ref<StrikeHandle>;
 }
+
+const GUARD: StrikeFrame[] = ['guard'];
 
 const Layer = ({ url }: { url: string | null }) => (url ? <image href={url} width="200" height="220" /> : null);
 
 export function Chibi(props: ChibiProps) {
-  const { look, avatar, realm = 'qi', size = 180, animate = true, gear = {}, showCompanion = true, pose = 'sit' } = props;
+  const { look, avatar, realm = 'qi', size = 180, animate = true, gear = {}, showCompanion = true, pose = 'sit', frames = GUARD, weapon = 'sword', strikeRef } = props;
   const fight = pose === 'fight';
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const on = animate && !reducedMotion();
   const a = (n: ReactNode) => (on ? n : null);
   const aura = REALM_COLOR[realm];
-  const face = fight ? 'bright' : look.face;
+  const { face } = look;
 
   // 法器另外成一層，不影響本體的圖
   const { relic, ...worn } = gear;
-  const spec: FigureSpec = {
-    kind: 'body',
-    pose,
-    hair: look.hair,
-    hairColor: look.hairColor,
-    robe: look.robe,
-    outfit: look.outfit,
-    back: look.back,
-    face,
-    ornament: look.ornament,
-    gear: worn,
-  };
-  const body = useFigureImage(spec);
-  const blink = useFigureImage(on && face === 'bright' && body.url && !body.loading ? { ...spec, face: 'calm' } : null);
-  const arm = useFigureImage(fight ? { kind: 'arm', robe: look.robe, outfit: look.outfit, robeGear: gear.robe, avatar } : null);
+  const doll = { hair: look.hair, hairColor: look.hairColor, robe: look.robe, outfit: look.outfit, back: look.back, ornament: look.ornament, gear: worn };
+  const spec: FigureSpec = { kind: 'body', pose: 'sit', face, ...doll };
+  const sit = useFigureImage(fight ? null : spec);
+  const strikes = useStrikeImages(fight ? { kind: 'strike', weapon, ...doll } : null, frames);
+  const body = fight ? { url: strikes.urls.guard ?? null, loading: !strikes.urls.guard, failed: strikes.failed } : sit;
+  const blink = useFigureImage(!fight && on && face === 'bright' && body.url && !body.loading ? { ...spec, face: 'calm' } : null);
   const treasure = useFigureImage(!fight && atLeast(realm, 'foundation') && avatar !== 'body' ? { kind: 'treasure', avatar } : null);
   const relicImg = useFigureImage(relic ? { kind: 'relic', id: relic } : null);
   const pet = useFigureImage(showCompanion && look.companion !== 'none' ? { kind: 'companion', id: look.companion } : null);
 
-  if (body.failed || arm.failed) return <ChibiFlat {...props} />;
+  if (body.failed) return <ChibiFlat {...props} />;
 
   const float = (dur: string, dy: number) =>
     a(<animateTransform attributeName="transform" type="translate" values={`0 0;0 ${dy};0 0`} dur={dur} repeatCount="indefinite" />);
@@ -140,35 +138,25 @@ export function Chibi(props: ChibiProps) {
 
       {body.url ? (
         <g className="figure-in">
-          {fight ? float('0.9s', -2.5) : float('4s', -1.6)}
-          <Layer url={body.url} />
-          {blink.url && !blink.loading && (
-            <g opacity="0">
-              <Layer url={blink.url} />
-              <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.93;0.935;0.96;0.965;1" dur="4.6s" repeatCount="indefinite" />
-            </g>
-          )}
-          {/* 金丹以上：丹田金丹 */}
-          {atLeast(realm, 'core') && (
-            <circle cx="100" cy={fight ? 142 : 158} r="8" fill={`url(#cc${uid})`}>
-              {a(<animate attributeName="r" values="6;9;6" dur="2.4s" repeatCount="indefinite" />)}
-            </circle>
-          )}
-          {/* 持兵器的手：蓄力、揮下、收招，和出招節奏同步 */}
-          {fight && (
-            <g>
-              {a(
-                <animateTransform
-                  attributeName="transform"
-                  type="rotate"
-                  values={[0, 0, -34, 78, 40, 0].map((r) => `${r} ${ARM_PIVOT.x} ${ARM_PIVOT.y}`).join(';')}
-                  keyTimes="0;0.45;0.6;0.72;0.86;1"
-                  dur="0.9s"
-                  repeatCount="indefinite"
-                />,
+          {fight ? (
+            <StrikeFrames ref={strikeRef} urls={strikes.urls} />
+          ) : (
+            <>
+              {float('4s', -1.6)}
+              <Layer url={body.url} />
+              {blink.url && !blink.loading && (
+                <g opacity="0">
+                  <Layer url={blink.url} />
+                  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.93;0.935;0.96;0.965;1" dur="4.6s" repeatCount="indefinite" />
+                </g>
               )}
-              <Layer url={arm.url} />
-            </g>
+              {/* 金丹以上：丹田金丹 */}
+              {atLeast(realm, 'core') && (
+                <circle cx="100" cy="158" r="8" fill={`url(#cc${uid})`}>
+                  {a(<animate attributeName="r" values="6;9;6" dur="2.4s" repeatCount="indefinite" />)}
+                </circle>
+              )}
+            </>
           )}
         </g>
       ) : (
