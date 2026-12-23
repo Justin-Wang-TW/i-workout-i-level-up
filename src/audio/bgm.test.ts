@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { TRACKS, loopRange, parsePrefs } from './bgm.ts';
-import { trackForSection, trackForTab } from './scenes.ts';
+import { SECONDS, loopRange, parsePrefs } from './bgm.ts';
 
 describe('背景音樂', () => {
-  it('每首曲子都有檔案', () => {
-    const files = Object.keys(import.meta.glob('../../public/bgm/*.mp3'));
-    expect(files.map((f) => f.split('/').at(-1)).sort()).toEqual(Object.keys(TRACKS).map((t) => `${t}.mp3`).sort());
+  it('曲子檔案存在', () => {
+    expect(Object.keys(import.meta.glob('../../public/bgm/*.mp3'))).toEqual(['../../public/bgm/theme.mp3']);
+    expect(SECONDS).toBeGreaterThan(30);
   });
 
   it('設定壞掉或沒有時用預設值，音量限制在 0–1', () => {
@@ -21,13 +20,5 @@ describe('背景音樂', () => {
     expect(a).toBeCloseTo(0.025, 2);
     expect(b - a).toBeCloseTo(80, 6);
     expect(b).toBeLessThanOrEqual(80.05);
-  });
-
-  it('不同畫面放不同曲子', () => {
-    expect(trackForTab('status')).toBe('cave');
-    expect(trackForTab('quests')).toBe('journey');
-    expect(trackForSection('battle')).toBe('battle');
-    expect(trackForSection('divine')).toBe('stillness');
-    expect(trackForSection('gear')).toBe('journey');
   });
 });

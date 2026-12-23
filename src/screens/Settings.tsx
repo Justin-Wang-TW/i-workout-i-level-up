@@ -29,7 +29,7 @@ function BgmPanel() {
         <span>音量</span>
         <input type="range" min={5} max={100} step={5} value={Math.round(volume * 100)} disabled={!on} onChange={(e) => setBgm({ volume: Number(e.target.value) / 100 })} />
       </label>
-      <p className="hint">洞府、任務、降妖、淬體與問卦各有不同曲子。設定只存在這支裝置。</p>
+      <p className="hint">設定只存在這支裝置。</p>
     </Panel>
   );
 }

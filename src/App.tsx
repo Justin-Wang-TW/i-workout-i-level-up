@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { levelInfo } from '../packages/game-core/index.ts';
-import { setBgm, useBgmBase, useBgmPrefs } from './audio/bgm.ts';
-import { trackForTab } from './audio/scenes.ts';
+import { setBgm, useBgm, useBgmPrefs } from './audio/bgm.ts';
 import { Breakthrough } from './components/Breakthrough.tsx';
 import { Celebration } from './components/Celebration.tsx';
 import {
@@ -160,7 +159,7 @@ function Shell() {
     navigator.serviceWorker?.addEventListener('message', onMsg);
     return () => navigator.serviceWorker?.removeEventListener('message', onMsg);
   }, []);
-  useBgmBase(trackForTab(tab));
+  useBgm();
   // 切換分頁時回到頂端
   const setTab = (t: Tab) => {
     setTabState(t);

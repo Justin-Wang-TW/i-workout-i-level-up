@@ -1,16 +1,9 @@
-// 背景音樂：用 Web Audio 無縫循環，換場景時淡入淡出。曲子由 tools/bgm.py 產生。
+// 背景音樂：整個遊戲共用一首，用 Web Audio 無縫循環。
 // 手機瀏覽器要等使用者點過畫面才准出聲，所以第一次點擊時才開始下載與播放。
 import { useEffect, useSyncExternalStore } from 'react';
 
-export type Track = 'cave' | 'journey' | 'battle' | 'training' | 'stillness';
-/** 每首的實際秒數：mp3 解碼後頭尾可能多一小段空白，循環時要跳過 */
-export const TRACKS: Record<Track, { name: string; seconds: number }> = {
-  cave: { name: '雲岫', seconds: 80 },
-  journey: { name: '行氣', seconds: 88.421 },
-  battle: { name: '斬妖', seconds: 76.19 },
-  training: { name: '鍛骨', seconds: 80 },
-  stillness: { name: '歸真', seconds: 76.8 },
-};
+/** 曲子的實際秒數：mp3 解碼後頭尾可能多一小段空白，循環時要跳過 */
+export const SECONDS = 115.2;
 
 export interface BgmPrefs {
   on: boolean;
@@ -52,36 +45,23 @@ const listeners = new Set<() => void>();
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let playing: { track: Track; source: AudioBufferSourceNode; gain: GainNode } | null = null;
-let base: Track = 'cave';
-const overrides: { track: Track }[] = [];
-const buffers = new Map<Track, Promise<AudioBuffer>>();
+let playing: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+let buffer: Promise<AudioBuffer> | null = null;
 
-const wanted = (): Track => overrides.at(-1)?.track ?? base;
 /** 音量用平方，滑桿聽起來才均勻 */
 const level = () => prefs.volume ** 2;
 
-function load(c: AudioContext, track: Track) {
-  const hit = buffers.get(track);
-  if (hit) {
-    buffers.delete(track);
-    buffers.set(track, hit);
-    return hit;
+function load(c: AudioContext) {
+  if (!buffer) {
+    buffer = fetch(`${import.meta.env.BASE_URL}bgm/theme.mp3?v=1`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`bgm ${r.status}`);
+        return r.arrayBuffer();
+      })
+      .then((b) => c.decodeAudioData(b));
+    buffer.catch(() => (buffer = null));
   }
-  const p = fetch(`${import.meta.env.BASE_URL}bgm/${track}.mp3?v=1`)
-    .then((r) => {
-      if (!r.ok) throw new Error(`bgm ${r.status}`);
-      return r.arrayBuffer();
-    })
-    .then((b) => c.decodeAudioData(b));
-  buffers.set(track, p);
-  p.catch(() => buffers.delete(track));
-  // 解碼後很占記憶體，只留最近兩首
-  for (const k of buffers.keys()) {
-    if (buffers.size <= 2) break;
-    buffers.delete(k);
-  }
-  return p;
+  return buffer;
 }
 
 function stop() {
@@ -92,33 +72,26 @@ function stop() {
   playing = null;
 }
 
-async function sync() {
-  if (!ctx || !master) return;
-  if (!prefs.on) {
-    stop();
-    return;
-  }
-  const track = wanted();
-  if (playing?.track === track) return;
-  let buffer: AudioBuffer;
+async function start() {
+  if (!ctx || !master || playing) return;
+  let data: AudioBuffer;
   try {
-    buffer = await load(ctx, track);
+    data = await load(ctx);
   } catch {
-    return; // 離線又沒下載過：維持安靜，下次切換畫面再試
+    return; // 離線又沒下載過：維持安靜，下次點擊再試
   }
-  // 下載期間可能又換了畫面或關掉音樂
-  if (!prefs.on || wanted() !== track || playing?.track === track) return;
-  stop();
+  // 下載期間可能關掉音樂，或已經由另一次點擊開始播放
+  if (!prefs.on || playing) return;
   const source = ctx.createBufferSource();
-  source.buffer = buffer;
+  source.buffer = data;
   source.loop = true;
-  [source.loopStart, source.loopEnd] = loopRange(buffer.duration, TRACKS[track].seconds);
+  [source.loopStart, source.loopEnd] = loopRange(data.duration, SECONDS);
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0, ctx.currentTime);
   gain.gain.setTargetAtTime(1, ctx.currentTime, FADE / 3);
   source.connect(gain).connect(master);
   source.start(0, source.loopStart);
-  playing = { track, source, gain };
+  playing = { source, gain };
 }
 
 /** 使用者點畫面時呼叫：建立或喚醒音訊 */
@@ -135,7 +108,7 @@ function wake() {
     master.connect(ctx.destination);
   }
   if (ctx.state !== 'running') void ctx.resume().catch(() => undefined);
-  void sync();
+  void start();
 }
 
 export function setBgm(change: Partial<BgmPrefs>) {
@@ -157,12 +130,8 @@ const subscribe = (f: () => void) => {
 };
 export const useBgmPrefs = () => useSyncExternalStore(subscribe, () => prefs);
 
-/** 放在最外層：設定目前分頁的曲子，並處理點擊喚醒與切到背景 */
-export function useBgmBase(track: Track) {
-  useEffect(() => {
-    base = track;
-    void sync();
-  }, [track]);
+/** 放在最外層：處理點擊喚醒與切到背景 */
+export function useBgm() {
   useEffect(() => {
     const onVisible = () => {
       if (!ctx) return;
@@ -177,17 +146,4 @@ export function useBgmBase(track: Track) {
       stop();
     };
   }, []);
-}
-
-/** 畫面開著的期間改放另一首，離開就換回來 */
-export function useBgm(track: Track) {
-  useEffect(() => {
-    const entry = { track };
-    overrides.push(entry);
-    void sync();
-    return () => {
-      overrides.splice(overrides.indexOf(entry), 1);
-      void sync();
-    };
-  }, [track]);
 }
