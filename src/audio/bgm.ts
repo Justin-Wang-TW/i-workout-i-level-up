@@ -2,8 +2,11 @@
 // 手機瀏覽器要等使用者點過畫面才准出聲，所以第一次點擊時才開始下載與播放。
 import { useEffect, useSyncExternalStore } from 'react';
 
-/** 曲子的實際秒數：mp3 解碼後頭尾可能多一小段空白，循環時要跳過 */
-export const SECONDS = 115.2;
+/**
+ * 循環區間（秒）：前奏只播一次，之後在曲子中段循環，不會播到結尾。
+ * 檔案裡 92.8–95.2 秒已混入早 64 秒（20 小節）的同一段，所以兩個點前後的聲音相同，跳回去沒有接縫。
+ */
+export const LOOP = { start: 31.4, end: 95.4 };
 
 export interface BgmPrefs {
   on: boolean;
@@ -22,14 +25,6 @@ export function parsePrefs(raw: string | null): BgmPrefs {
   } catch {
     return DEFAULTS;
   }
-}
-
-/** 解碼後的長度比原曲多出的部分，前面最多是編碼器的 1105 個取樣 */
-export function loopRange(decoded: number, seconds: number): [number, number] {
-  const extra = decoded - seconds;
-  if (extra < 0.002) return [0, decoded];
-  const start = Math.min(extra, 1105 / 44100);
-  return [start, start + seconds];
 }
 
 const read = () => {
@@ -53,7 +48,7 @@ const level = () => prefs.volume ** 2;
 
 function load(c: AudioContext) {
   if (!buffer) {
-    buffer = fetch(`${import.meta.env.BASE_URL}bgm/theme.mp3?v=1`)
+    buffer = fetch(`${import.meta.env.BASE_URL}bgm/theme.mp3?v=2`)
       .then((r) => {
         if (!r.ok) throw new Error(`bgm ${r.status}`);
         return r.arrayBuffer();
@@ -85,12 +80,13 @@ async function start() {
   const source = ctx.createBufferSource();
   source.buffer = data;
   source.loop = true;
-  [source.loopStart, source.loopEnd] = loopRange(data.duration, SECONDS);
+  source.loopStart = LOOP.start;
+  source.loopEnd = LOOP.end;
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0, ctx.currentTime);
   gain.gain.setTargetAtTime(1, ctx.currentTime, FADE / 3);
   source.connect(gain).connect(master);
-  source.start(0, source.loopStart);
+  source.start();
   playing = { source, gain };
 }
 
