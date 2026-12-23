@@ -84,10 +84,9 @@ function extent(id: string, m: Move3): Extent {
   if (!e) {
     const points: THREE.Vector3[] = [];
     for (let i = 0; i < 24; i += 1) {
-      const s = skeleton3(m, poseAt3(m, i / 24));
+      const s = skeleton3(poseAt3(m, i / 24));
       for (const p of [...s.wrists, ...s.knees, ...s.ankles, ...s.shoulders, s.hip]) points.push(new THREE.Vector3(...p));
-      const h = (s.pitch.head * Math.PI) / 180;
-      points.push(new THREE.Vector3(s.neck[0] + Math.sin(h) * 22, s.neck[1] + Math.cos(h) * 22, 0));
+      points.push(new THREE.Vector3(...s.neck).addScaledVector(new THREE.Vector3(...s.frame.head.up), 22));
     }
     const box = new THREE.Box3().setFromPoints(points);
     box.min.y = 0;
@@ -108,6 +107,10 @@ export interface Shot {
   pulse: number;
   /** 下方留給字幕的比例 */
   footer?: number;
+  /** 第幾個常見錯誤；不填為標準動作 */
+  fault?: number;
+  /** 左右對調（換邊） */
+  mirror?: boolean;
 }
 
 export function drawDemo(canvas: HTMLCanvasElement, shot: Shot): void {
@@ -120,10 +123,17 @@ export function drawDemo(canvas: HTMLCanvasElement, shot: Shot): void {
   if (size.x !== W || size.y !== H) r.setSize(W, H, false);
 
   w.puppet.tint(shot.hair, shot.sash);
-  w.puppet.glow(m.muscles, shot.pulse);
-  w.puppet.pose(skeleton3(m, poseAt3(m, shot.phase)));
+  const fault = shot.fault === undefined ? undefined : m.faults[shot.fault];
+  w.puppet.glow(fault?.parts ?? m.muscles, shot.pulse, !!fault);
+  w.puppet.pose(skeleton3(poseAt3(m, shot.phase, fault)));
+  w.puppet.root.scale.x = shot.mirror ? -1 : 1;
 
-  const { points, center } = extent(shot.id, m);
+  let { points, center } = extent(shot.id, m);
+  if (shot.mirror) {
+    const flipX = (v: THREE.Vector3) => new THREE.Vector3(-v.x, v.y, v.z);
+    points = points.map(flipX);
+    center = flipX(center);
+  }
   const a = (shot.yaw * Math.PI) / 180;
   const tilt = 0.24;
   const back = new THREE.Vector3(Math.sin(a) * Math.cos(tilt), Math.sin(tilt), Math.cos(a) * Math.cos(tilt));
