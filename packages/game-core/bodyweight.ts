@@ -109,7 +109,7 @@ export const EXERCISES: ExerciseDef[] = [
     kind: 'seconds',
     perSide: true,
     amount: { beginner: 20, intermediate: 30, advanced: 45 },
-    how: '側躺，一手前臂撐地，把臀部抬高，身體從頭到腳成一直線。',
+    how: '側躺，一手前臂撐地、另一手叉腰，把臀部抬高，身體從頭到腳成一直線。',
     caution: '手肘在肩膀正下方；撐不住可以改成膝蓋著地。',
   },
   {
@@ -126,7 +126,7 @@ export const EXERCISES: ExerciseDef[] = [
     name: '撐體升降',
     kind: 'seconds',
     amount: { beginner: 20, intermediate: 30, advanced: 45 },
-    how: '前臂撐地的棒式，腹部出力把臀部往上推，再慢慢降回一直線。',
+    how: '前臂撐地的棒式，腹部出力把臀部往上推、腳跟往後推，再降回一直線。',
     caution: '放下時腰不要塌，速度放慢。',
   },
   {
@@ -134,7 +134,7 @@ export const EXERCISES: ExerciseDef[] = [
     name: '撐體伏地上下',
     kind: 'seconds',
     amount: { beginner: 20, intermediate: 30, advanced: 45 },
-    how: '從前臂棒式一手一手撐成伏地挺身姿勢，再一手一手放回前臂。',
+    how: '從前臂棒式一手一手撐成伏地挺身姿勢，再一手一手放回前臂，每次換另一手先撐。',
     caution: '臀部盡量不要左右晃；手腕不適就改做棒式。',
   },
   {
@@ -142,7 +142,7 @@ export const EXERCISES: ExerciseDef[] = [
     name: '伏地轉身手碰腳',
     kind: 'seconds',
     amount: { beginner: 20, intermediate: 30, advanced: 45 },
-    how: '伏地挺身姿勢，一腳往前收、身體轉向，用對側的手碰腳，左右輪流。',
+    how: '伏地挺身姿勢，一腳從身體下方穿到前面，胸口往側上方打開，用對側的手碰腳，左右輪流。',
     caution: '碰不到腳就碰膝蓋或小腿，動作穩定比較重要。',
   },
   {
@@ -150,7 +150,7 @@ export const EXERCISES: ExerciseDef[] = [
     name: '伏地膝碰胸碰肘',
     kind: 'seconds',
     amount: { beginner: 20, intermediate: 30, advanced: 45 },
-    how: '伏地挺身姿勢，膝蓋先收向胸口，再往外碰同側手肘，左右輪流。',
+    how: '伏地挺身姿勢，膝蓋從身下收向胸口、靠近對側手肘，左右快速輪流。',
     caution: '臀部不要翹高，肩膀保持在手腕上方。',
   },
 ];
@@ -252,6 +252,8 @@ export interface TrainingPlan {
   rounds: number;
   /** 每個動作之間休息的秒數 */
   rest: number;
+  /** 換下一組之前休息的秒數 */
+  roundRest: number;
   /** 單一組的內容 */
   menu: TrainingStep[];
   /** 整個流程：menu 重複 rounds 次 */
@@ -298,12 +300,19 @@ export function trainingPlan(day: DayKey, difficulty: Difficulty, points: number
     toNext: index + 1 >= MAX_LEVEL ? 0 : SESSIONS_PER_LEVEL - (p % SESSIONS_PER_LEVEL),
     rounds,
     rest: course === 'core' ? (index < 3 ? 20 : index < 6 ? 15 : 10) : 30,
+    roundRest: course === 'core' ? 60 : 30,
     menu,
     steps: Array.from({ length: rounds }, (_, r) => menu.map((m) => ({ ...m, round: r + 1 }))).flat(),
   };
 }
 
+/** 開始第 index 個動作之前要休息幾秒 */
+export function restBefore(plan: TrainingPlan, index: number): number {
+  if (index <= 0 || index >= plan.steps.length) return 0;
+  return plan.steps[index].round !== plan.steps[index - 1].round ? plan.roundRest : plan.rest;
+}
+
 export function planMinutes(plan: TrainingPlan): number {
-  const seconds = plan.steps.reduce((sum, m) => sum + (m.exercise.kind === 'seconds' ? m.amount : m.amount * 3 * (m.exercise.perSide ? 2 : 1)) + plan.rest, -plan.rest);
+  const seconds = plan.steps.reduce((sum, m, i) => sum + (m.exercise.kind === 'seconds' ? m.amount : m.amount * 3 * (m.exercise.perSide ? 2 : 1)) + restBefore(plan, i), 0);
   return Math.max(1, Math.round(seconds / 60));
 }

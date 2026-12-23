@@ -349,6 +349,11 @@ function sidePlank(raise = 0): Pose3 {
 }
 const SIDE = sidePlank();
 const SIDE_NECK = add(SIDE.hip, up(SIDE.torso), TORSO);
+/** 側撐靜態停留：上方的手叉腰 */
+const sideHold = (raise = 0): Pose3 => {
+  const p = sidePlank(raise);
+  return { ...p, hands: [[p.hip[0] + 9, p.hip[1] + 9.5, 2.5], p.hands[1]], elbows: [[0, 1, -0.35], p.elbows![1]] };
+};
 
 export const MOVES3: Record<string, Move3> = {
   squat: (() => {
@@ -609,13 +614,13 @@ export const MOVES3: Record<string, Move3> = {
     view: 34,
     knee: [0, 0, 1],
     elbow: [0, -1, 0],
-    keys: [key(0, SIDE), key(0.5, sidePlank(0.7)), key(1, SIDE)],
+    keys: [key(0, sideHold()), key(0.5, sideHold(0.7)), key(1, sideHold())],
     cues: [
-      { t: 0, text: '手肘在肩膀正下方，雙腳併攏' },
+      { t: 0, text: '手肘在肩膀正下方，另一手叉腰' },
       { t: 0.5, text: '臀部抬高，頭到腳成一直線' },
     ],
     still: 0,
-    faults: [{ label: '臀部下沉', fix: '側腹出力，把臀部推高', parts: ['abs', 'glute'], view: 14, change: (p) => moveHip(p, -10) }],
+    faults: [{ label: '臀部下沉', fix: '側腹出力，把臀部推高', parts: ['abs', 'glute'], view: 14, change: (p) => ({ ...moveHip(p, -10), hands: [add(p.hands[0], [0, -7.5, 0]), p.hands[1]] }) }],
   },
 
   side_plank_twist: (() => {
@@ -623,7 +628,7 @@ export const MOVES3: Record<string, Move3> = {
     // 手臂先往身前畫弧，再穿到身體下方
     const open: Pose3 = { ...SIDE, roll: 80, twist: -14, hands: [[SIDE_NECK[0], SIDE_NECK[1] + 12, 32], SIDE.hands[1]], elbows: [[-0.8, 0.4, 0.4], [0, -1, -0.1]] };
     return {
-      duration: 5,
+      duration: 4,
       muscles: ['abs', 'shoulder'],
       view: 34,
       knee: [0, 0, 1],
@@ -644,7 +649,7 @@ export const MOVES3: Record<string, Move3> = {
     const flat = line(20.6, -84, 62, hands);
     const high: Pose3 = { ...flat, hip: [-39.4, 34.6, 0], torso: 115, head: 122 };
     return {
-      duration: 3.2,
+      duration: 2.8,
       muscles: ['abs', 'shoulder'],
       view: 26,
       knee: [0, -1, 0],
@@ -652,7 +657,7 @@ export const MOVES3: Record<string, Move3> = {
       keys: [key(0, flat), key(0.08, flat), key(0.42, high), key(0.52, high), key(0.92, flat), key(1, flat)],
       cues: [
         { t: 0, text: '腹部出力，把臀部往上推' },
-        { t: 0.4, text: '到頂停一下，腿盡量伸直' },
+        { t: 0.4, text: '到頂時腿伸直，腳跟往後推' },
         { t: 0.54, text: '慢慢降回一直線，腰不塌' },
       ],
       still: 0.47,
@@ -666,32 +671,32 @@ export const MOVES3: Record<string, Move3> = {
     const at = (y: number, a: V3, b: V3) => line(y, -83, 62, pair(a, b));
     const low = at(20.6, lo, lo);
     const top = at(35.4, hi, hi);
+    // 一次上下；第二次換另一手先撐
+    const rep: [number, Pose3][] = [
+      [0.03, low],
+      [0.07, at(24, lift, lo)],
+      [0.11, at(27.5, hi, lo)],
+      [0.155, at(31, hi, lift)],
+      [0.205, top],
+      [0.265, top],
+      [0.31, at(31, lift, hi)],
+      [0.35, at(27.5, lo, hi)],
+      [0.395, at(24, lo, lift)],
+      [0.45, low],
+    ];
     return {
-      duration: 5,
+      duration: 6.4,
       muscles: ['arm', 'abs', 'shoulder'],
       view: 32,
       knee: [0, -1, 0],
       elbow: [-0.6, -0.7, 0.35],
-      keys: [
-        key(0, low),
-        key(0.06, low),
-        key(0.14, at(24, lift, lo)),
-        key(0.22, at(27.5, hi, lo)),
-        key(0.31, at(31, hi, lift)),
-        key(0.41, top),
-        key(0.53, top),
-        key(0.62, at(31, lift, hi)),
-        key(0.7, at(27.5, lo, hi)),
-        key(0.79, at(24, lo, lift)),
-        key(0.9, low),
-        key(1, low),
-      ],
+      keys: [key(0, low), ...rep.map(([t, p]) => key(t, p)), ...rep.map(([t, p]) => key(t + 0.5, flip(p))), key(1, low)],
       cues: [
-        { t: 0, text: '一手一手撐起來' },
-        { t: 0.4, text: '手臂伸直，身體成一直線' },
-        { t: 0.55, text: '一手一手放回前臂' },
+        { t: 0, text: '一手一手撐起來，臀部不晃' },
+        { t: 0.2, text: '手臂伸直，再一手一手放回前臂' },
+        { t: 0.5, text: '換另一手先撐' },
       ],
-      still: 0.47,
+      still: 0.235,
       faults: [sagging()],
     };
   })(),
@@ -699,68 +704,70 @@ export const MOVES3: Record<string, Move3> = {
   plank_foot_touch: (() => {
     const hands = sym(-1, BONE.wrist, 13);
     const start = line(35.4, -82, 62, hands);
-    // 右手碰左腳：骨盆與胸口轉向支撐手，另一腳往前收
-    const touch: Pose3 = {
+    // 一手離地、對側腳從身體下方穿到前面，胸口向側上方打開，手碰腳
+    const pass: Pose3 = {
       ...start,
-      hip: [-40, 38, 0],
-      torso: 93,
-      head: 118,
-      roll: 16,
-      twist: 22,
-      feet: [[-82, 10.8, 7], [-27, 15, -2]],
-      toe: [62, 12],
-      hands: [[-20, 13, 0], hands[1]],
+      hip: [-41, 36, 0],
+      torso: 84,
+      head: 88,
+      roll: 26,
+      twist: 14,
+      feet: [[-82, 10.8, 7], [-46, 9, 4]],
+      toe: [62, 40],
+      hands: [[2, 24, 26], hands[1]],
       elbows: [[-0.4, 0, 1], [-0.4, 0, -1]],
-      knees: [[0, -1, 0], [0.7, 0.3, -1]],
+      knees: [[0, -1, 0], [1, 0, -0.4]],
     };
+    const touch: Pose3 = {
+      ...pass,
+      hip: [-40, 37, 0],
+      torso: 78,
+      head: 84,
+      roll: 48,
+      twist: 24,
+      feet: [[-82, 10.8, 7], [-21, 29, 25]],
+      toe: [62, 10],
+      hands: [[-18, 33, 24], hands[1]],
+      knees: [[0, -1, 0], [1, 0.6, -0.4]],
+    };
+    const half: [number, Pose3][] = [[0.04, start], [0.13, pass], [0.21, touch], [0.28, touch], [0.36, pass], [0.46, start]];
     return {
-      duration: 4.4,
+      duration: 6,
       muscles: ['abs', 'shoulder'],
       view: 32,
       knee: [0.2, -1, 0],
       elbow: [-1, 0.2, 0.6],
-      keys: [key(0, start), key(0.06, start), key(0.22, touch), key(0.3, touch), key(0.47, start), key(0.55, start), key(0.71, flip(touch)), key(0.79, flip(touch)), key(0.95, start), key(1, start)],
+      keys: [key(0, start), ...half.map(([t, p]) => key(t, p)), ...half.map(([t, p]) => key(t + 0.5, flip(p))), key(1, start)],
       cues: [
-        { t: 0, text: '伏地姿勢，單腳往前收' },
-        { t: 0.18, text: '轉身，用對側手碰腳' },
-        { t: 0.34, text: '回到伏地姿勢，換邊再做' },
+        { t: 0, text: '伏地姿勢，一腳從身下穿到前面' },
+        { t: 0.13, text: '胸口打開，用對側手碰腳' },
+        { t: 0.3, text: '回到伏地姿勢，換邊再做' },
       ],
-      still: 0.26,
+      still: 0.24,
       faults: [{ ...sagging('回位時塌腰'), change: (p) => (p.roll ? p : moveHip(p, -8.5, -8)) }],
     };
   })(),
 
   plank_knee_elbow: (() => {
     const hands = sym(-1, BONE.wrist, 13);
-    const start: Pose3 = { ...line(35.4, -82, 62, hands), knees: [[0.8, -1, 0.7], [0.8, -1, -0.7]] };
-    const back: V3 = [0.8, -1, -0.7];
-    const chest: Pose3 = { ...start, feet: [[-34, 13, 4], start.feet[1]], toe: [52, 62], knees: [[1, -0.6, 0.1], back] };
-    const elbow: Pose3 = { ...start, roll: 10, feet: [[-33, 17, 19], start.feet[1]], toe: [30, 62], knees: [[1, 0.1, 1], back] };
+    const back: V3 = [1, -0.4, -0.1];
+    const start: Pose3 = { ...line(35.4, -82, 62, hands), knees: [[1, -0.4, 0.1], back] };
+    // 腳先離地，膝蓋從身下收到胸口，再靠近對側手肘
+    const lift: Pose3 = { ...start, roll: -6, feet: [[-62, 24, 0], start.feet[1]], toe: [70, 62], knees: [[1, -0.2, -0.15], back] };
+    const drive: Pose3 = { ...start, roll: -12, feet: [[-42, 18, -9], start.feet[1]], toe: [66, 62], knees: [[1, 0, -0.4], back] };
+    const half: [number, Pose3][] = [[0.12, lift], [0.22, drive], [0.28, drive], [0.38, lift]];
     return {
-      duration: 5.6,
+      duration: 2.8,
       muscles: ['abs', 'thigh', 'shoulder'],
       view: 32,
       knee: [0.3, -1, 0.2],
       elbow: [-1, 0.2, 0.5],
-      keys: [
-        key(0, start),
-        key(0.18, chest),
-        key(0.22, chest),
-        key(0.31, elbow),
-        key(0.37, elbow),
-        key(0.5, start),
-        key(0.68, flip(chest)),
-        key(0.72, flip(chest)),
-        key(0.81, flip(elbow)),
-        key(0.87, flip(elbow)),
-        key(1, start),
-      ],
+      keys: [key(0, start), ...half.map(([t, p]) => key(t, p)), key(0.5, start), ...half.map(([t, p]) => key(t + 0.5, flip(p))), key(1, start)],
       cues: [
-        { t: 0, text: '膝蓋收向胸口' },
-        { t: 0.22, text: '再往外，碰同側手肘' },
-        { t: 0.4, text: '腳放回去，換邊再做' },
+        { t: 0, text: '膝蓋從身下收向胸口，靠近對側手肘' },
+        { t: 0.28, text: '腳放回去，馬上換邊' },
       ],
-      still: 0.33,
+      still: 0.25,
       faults: [piking()],
     };
   })(),
