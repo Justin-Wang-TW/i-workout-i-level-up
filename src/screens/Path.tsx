@@ -71,7 +71,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: 'battle', label: '降妖' },
   { id: 'divine', label: '問卦' },
   { id: 'boss', label: '秘境' },
-  { id: 'look', label: '形象' },
+  { id: 'look', label: '衣櫥' },
   { id: 'skills', label: '功法' },
   { id: 'journey', label: '歷練' },
   { id: 'garden', label: '靈田丹房' },
