@@ -4,6 +4,16 @@
 
 完整規格請看 [docs/SRS.md](docs/SRS.md)。
 
+## v1.4 新增
+
+| 功能 | 說明 |
+| --- | --- |
+| 立體國風修士 | Q版修士改為原創 3D 造型，由 `src/figure/` 的程式零件組成，沒有使用外部圖庫素材 |
+| 衣櫥（紙娃娃） | 髮型、髮色、表情、衣裝、衣色、頭飾、背飾、靈寵與 18 件法寶都能即時試穿；還沒取得的法寶只能試穿，儲存時不會穿上 |
+| 法寶圖示 | 與穿在身上的是同一組造型 |
+
+每個造型只在第一次出現時用 WebGL 畫成圖片並存進手機快取，之後動畫只移動圖片。裝置不支援 WebGL 時會自動改用平面版修士。修改造型後，把 `src/figure/spec.ts` 的 `FIGURE_VERSION` 加 1，舊圖才會更新。
+
 ## v1.0 新增
 
 | 功能 | 說明 |
@@ -138,7 +148,8 @@ packages/game-core/   遊戲規則（境界、任務判定、連續天數、徒�
 src/                  React 網頁
   state/              存檔與遊戲動作
   screens/            洞府、任務、淬體功法、紀錄、設定、入門
-  components/         修士人物（Cultivator）、突破動畫（Breakthrough）
+  components/         修士人物（Chibi、Cultivator）、突破動畫（Breakthrough）
+  figure/             立體修士的造型零件與繪製（three.js）
 public/               manifest、service worker、圖示
 src/cloud/            Supabase 連線、自動抓取同步資料
 supabase/migrations/  雲端資料表與權限

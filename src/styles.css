@@ -3287,3 +3287,116 @@ textarea:focus {
 .div-row .hex-line {
   height: 4px;
 }
+
+/* ───────── v1.4 紙娃娃衣櫥 ───────── */
+.figure-in {
+  animation: figure-in 0.45s ease-out;
+}
+@keyframes figure-in {
+  from {
+    opacity: 0;
+  }
+}
+.look-preview {
+  position: relative;
+}
+.look-preview .scene-figure {
+  bottom: 3%;
+}
+.doll-slots {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+}
+.doll-slots.left {
+  left: 8px;
+}
+.doll-slots.right {
+  right: 8px;
+}
+.doll-slot {
+  width: 62px;
+  padding: 5px 0 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  color: #f1e6cd;
+  border-radius: 12px;
+  border: 1.5px solid rgba(201, 180, 138, 0.55);
+  background: rgba(7, 9, 18, 0.62);
+  cursor: pointer;
+}
+.doll-slot.active {
+  border-color: var(--gold);
+  box-shadow: 0 0 10px var(--gold-soft);
+}
+.doll-slot i {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 20px;
+  opacity: 0.6;
+}
+.doll-slot .wardrobe-thumb {
+  width: 46px;
+  height: 46px;
+}
+.wardrobe-tabs {
+  margin-bottom: 12px;
+}
+.wardrobe {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.wardrobe-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 4px;
+  font-size: 13px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: inherit;
+  cursor: pointer;
+}
+.wardrobe-tile.active {
+  border-color: var(--gold);
+  box-shadow: 0 0 10px var(--gold-soft);
+}
+.wardrobe-tile small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.wardrobe-art {
+  height: 76px;
+  display: grid;
+  place-items: center;
+}
+.wardrobe-art i {
+  font-style: normal;
+  color: var(--muted);
+}
+.wardrobe-thumb {
+  display: block;
+  width: 76px;
+  height: 76px;
+}
+.wardrobe-sub {
+  margin: 14px 0 8px;
+  font-size: 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .figure-in {
+    animation: none;
+  }
+}

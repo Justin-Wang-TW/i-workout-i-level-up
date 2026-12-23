@@ -1,6 +1,7 @@
-// 法寶圖示（v1.1）：每件法寶一張原創小圖，畫在玉色圓框裡
+// 法寶圖示（v1.1）：立體造型畫在玉色圓框裡；ART 是平面備援圖
 import type { ReactNode } from 'react';
 import { gearById } from '../../packages/game-core/index.ts';
+import { useFigureImage } from '../figure/useFigure.ts';
 
 const ART: Record<string, ReactNode> = {
   // ───── 頭冠 ─────
@@ -173,10 +174,11 @@ const ART: Record<string, ReactNode> = {
   ),
 };
 
-/** 法寶圖示；未知的法寶畫成彩色光點 */
+/** 法寶圖示：與穿在身上的是同一組立體造型；畫不出來時退回平面圖 */
 export function GearIcon({ id, size = 44, dim = false }: { id: string; size?: number; dim?: boolean }) {
   const g = gearById(id);
   const color = g?.color ?? '#9a9eb3';
+  const { url, failed } = useFigureImage(g ? { kind: 'icon', id } : null);
   return (
     <svg
       viewBox="0 0 48 48"
@@ -187,9 +189,10 @@ export function GearIcon({ id, size = 44, dim = false }: { id: string; size?: nu
       aria-label={g?.name ?? id}
       style={{ ['--gear-glow' as string]: color }}
     >
-      <circle cx="24" cy="24" r="23" fill="#0b1020" stroke={color} strokeOpacity="0.55" strokeWidth="1.2" />
-      <circle cx="24" cy="24" r="19" fill={color} opacity="0.1" />
-      <g transform="translate(4.8 4.8) scale(0.8)">{ART[id] ?? <circle cx="24" cy="24" r="8" fill={color} />}</g>
+      <circle cx="24" cy="24" r="23" fill="#1a2236" stroke={color} strokeOpacity="0.55" strokeWidth="1.2" />
+      <circle cx="24" cy="24" r="21" fill={color} opacity="0.16" />
+      {url && <image href={url} x="6" y="6" width="36" height="36" />}
+      {(failed || !g) && <g transform="translate(4.8 4.8) scale(0.8)">{ART[id] ?? <circle cx="24" cy="24" r="8" fill={color} />}</g>}
     </svg>
   );
 }
