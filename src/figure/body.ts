@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import type { GearSlot } from '../../packages/game-core/index.ts';
 import { shade, type BackId, type OutfitId } from '../components/look.ts';
-import type { AvatarId } from '../state/types.ts';
 import { clothTexture, flatProfile, limb, surface, sweep, tailProfile, tube, type P3, type Pattern } from './geometry.ts';
 import { bead, cloth, gem, gold, mesh, metal, skinMat, sphere } from './materials.ts';
 import type { Pose } from './spec.ts';
@@ -381,28 +380,6 @@ function backItem(id: BackId, pose: Pose): THREE.Group {
   return G;
 }
 
-/** 持兵器的右臂（單獨一層，出招時旋轉） */
-export function buildArm(p: Palette, outfit: OutfitId, avatar: AvatarId): THREE.Group {
-  const G = new THREE.Group();
-  G.add(sleeve(p, outfit, [[14, 30, 1], [27, 24, 9], [38, 13, 16]], 11));
-  G.add(hand([43, 9.6, 19], [0.35, 0.9, 0.2], true));
-  if (avatar === 'talisman') {
-    const t = buildTalisman();
-    t.position.set(46, 24, 23);
-    t.rotation.set(0, 0.1, -0.25);
-    t.scale.setScalar(1.15);
-    G.add(t);
-  } else {
-    const s = buildSword(false);
-    s.scale.setScalar(1.02);
-    s.position.set(45.5, 22, 23);
-    s.rotation.set(0.12, 0.15, Math.PI - 0.2);
-    G.add(s);
-    G.add(tassel('#4fb3c4', [43, -5.6, 23], 13));
-  }
-  return G;
-}
-
 export function buildTalisman(): THREE.Group {
   const G = new THREE.Group();
   const S = document.createElement('canvas');
@@ -419,6 +396,40 @@ export function buildTalisman(): THREE.Group {
   t.colorSpace = THREE.SRGBColorSpace;
   const bend = surface((u, v) => V((u - 0.5) * 17, (0.5 - v) * 34, Math.sin(v * 3 + 0.4) * 2 + Math.cos((u - 0.5) * 2)), 12, 24);
   G.add(mesh(bend, new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, side: THREE.DoubleSide, emissive: '#ffb84a', emissiveIntensity: 0.12 })));
+  return G;
+}
+
+/** 腰帶花結 */
+export function beltBow(p: Palette): THREE.Group {
+  const G = new THREE.Group();
+  for (const s of [-1, 1]) G.add(mesh(sweep([V(0, 1, 17), V(s * 5, 4, 18.4), V(s * 8.4, 0.6, 17.6), V(s * 4, -2.4, 18), V(0, 0.4, 17.6)], 1.7, 0.8, () => V(0, 0.2, 1), { profile: flatProfile }), p.accent));
+  return G;
+}
+
+/** 站立時的衣襬、腰帶垂結與佩飾。warp 讓衣襬隨動作飄動（v：0 腰部～1 下緣） */
+export function standSkirt(p: Palette, outfit: OutfitId, waist: string | undefined, warp: (q: THREE.Vector3, v: number) => THREE.Vector3): THREE.Group {
+  const G = new THREE.Group();
+  const len = outfit === 'warrior' ? 22 : outfit === 'immortal' ? 45 : 36;
+  const skirt = (a: number, v: number, off = 0) => {
+    const r = 16.4 + (outfit === 'warrior' ? 10 : 17) * v ** 0.8;
+    const fold = Math.sin(a * 9) * 1.5 * v;
+    return warp(V(Math.sin(a) * (r + fold + off), 0 - v * len + Math.cos(a * 2) * v * 1.5, Math.cos(a) * (r * 0.8 + fold + off)), v);
+  };
+  // 內層百褶
+  G.add(mesh(surface((u, v) => {
+    const a = u * Math.PI * 2;
+    const q = skirt(a, v * 0.94, -2.4);
+    const k = 1 + Math.sin(a * 26) * 0.03 * v;
+    return V(q.x * k, q.y, q.z * k);
+  }, 260, 20), p.inner));
+  const op = 0.42;
+  const ang = (u: number) => op + u * (Math.PI * 2 - op * 2);
+  G.add(mesh(surface((u, v) => skirt(ang(u), v), 180, 30, (u, v) => [u * 4, v * 1.2]), p.main));
+  G.add(mesh(tube([...Array.from({ length: 10 }, (_, i) => skirt(op, i / 10, 0.2)), ...Array.from({ length: 90 }, (_, i) => skirt(ang(i / 89), 1, 0.2)), ...Array.from({ length: 10 }, (_, i) => skirt(-op, 1 - (i + 1) / 10, 0.2))], 0.95, false, 420), p.trim));
+  // 腰帶垂結
+  for (const [x, l, r] of [[-2.4, 24, -0.08], [2.8, 28, 0.1]])
+    G.add(mesh(sweep([V(x * 0.4, 2, 17), warp(V(x, -10, 21), 0.3), warp(V(x + r * 40, -l, 24), 0.7)], 2.6, 0.7, () => V(0, 0.2, 1), { profile: (t) => 0.7 + 0.5 * t }), p.accent));
+  if (waist) G.add(waistGear(waist, 13, 18));
   return G;
 }
 
@@ -488,32 +499,9 @@ export function buildBody(o: { pose: Pose; robe: string; outfit: OutfitId; back:
       G.add(sleeve(p, outfit, [[-14, 30, 1], [-24, 18, 6], [-27, 6, 14]], 11));
       G.add(hand([-28, 0.6, 18], [0.9, 0.35, 0]));
     } else for (const s of [-1, 1]) G.add(sleeve(p, outfit, [[s * 14, 30, 0], [s * 28, 17, 2], [s * 37, 3, 4]], 11.5));
-    const len = outfit === 'warrior' ? 22 : outfit === 'immortal' ? 45 : 36;
-    const skirt = (a: number, v: number, off = 0) => {
-      const r = 16.4 + (outfit === 'warrior' ? 10 : 17) * v ** 0.8;
-      const fold = Math.sin(a * 9) * 1.5 * v;
-      const sway = pose === 'fight' ? -5 * v * v : 0;
-      return V(Math.sin(a) * (r + fold + off) + sway, 0 - v * len + Math.cos(a * 2) * v * 1.5, Math.cos(a) * (r * 0.8 + fold + off));
-    };
-    // 內層百褶
-    G.add(mesh(surface((u, v) => {
-      const a = u * Math.PI * 2;
-      const q = skirt(a, v * 0.94, -2.4);
-      const k = 1 + Math.sin(a * 26) * 0.03 * v;
-      return V(q.x * k, q.y, q.z * k);
-    }, 260, 20), p.inner));
-    const op = 0.42;
-    const ang = (u: number) => op + u * (Math.PI * 2 - op * 2);
-    G.add(mesh(surface((u, v) => skirt(ang(u), v), 180, 30, (u, v) => [u * 4, v * 1.2]), p.main));
-    G.add(mesh(tube([...Array.from({ length: 10 }, (_, i) => skirt(op, i / 10, 0.2)), ...Array.from({ length: 90 }, (_, i) => skirt(ang(i / 89), 1, 0.2)), ...Array.from({ length: 10 }, (_, i) => skirt(-op, 1 - (i + 1) / 10, 0.2))], 0.95, false, 420), p.trim));
-    // 腰帶垂結
-    for (const [x, l, r] of [[-2.4, 24, -0.08], [2.8, 28, 0.1]])
-      G.add(mesh(sweep([V(x * 0.4, 2, 17), V(x, -10, 21), V(x + r * 40, -l, 24)], 2.6, 0.7, () => V(0, 0.2, 1), { profile: (t) => 0.7 + 0.5 * t }), p.accent));
-    if (o.gear.waist && !o.mannequin) G.add(waistGear(o.gear.waist, 13, 18));
+    G.add(standSkirt(p, outfit, o.mannequin ? undefined : o.gear.waist, (q, v) => (pose === 'fight' ? q.setX(q.x - 5 * v * v) : q)));
   }
-  // 腰帶花結
-  if (!o.gear.waist || pose === 'fight')
-    for (const s of [-1, 1]) G.add(mesh(sweep([V(0, 1, 17), V(s * 5, 4, 18.4), V(s * 8.4, 0.6, 17.6), V(s * 4, -2.4, 18), V(0, 0.4, 17.6)], 1.7, 0.8, () => V(0, 0.2, 1), { profile: flatProfile }), p.accent));
+  if (!o.gear.waist || pose === 'fight') G.add(beltBow(p));
   return G;
 }
 
@@ -529,4 +517,4 @@ export function buildCushion(): THREE.Group {
   return G;
 }
 
-export { backItem as buildBack, shoe as buildShoe, waistGear as buildWaist, tassel };
+export { backItem as buildBack, hand, shoe as buildShoe, sleeve, tassel, upperBody, waistGear as buildWaist };

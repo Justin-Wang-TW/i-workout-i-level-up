@@ -5,6 +5,9 @@ import type { AvatarId } from '../state/types.ts';
 
 export type Pose = 'sit' | 'fight';
 
+/** 戰鬥動作的分解格 */
+export type StrikeFrame = 'guard' | 'wind' | 'cut' | 'down' | 'rise' | 'draw' | 'thrust' | 'leap' | 'slam' | 'gather' | 'cast';
+
 export type FigureSpec =
   | {
       kind: 'body';
@@ -18,7 +21,19 @@ export type FigureSpec =
       ornament: OrnamentId;
       gear: Partial<Record<GearSlot, string>>;
     }
-  | { kind: 'arm'; robe: string; outfit: OutfitId; robeGear?: string; avatar: AvatarId }
+  | {
+      /** 戰鬥動作的一格：整個人連同兵器，依當時穿戴的裝備畫出 */
+      kind: 'strike';
+      frame: StrikeFrame;
+      weapon: 'sword' | 'talisman';
+      hair: HairStyle;
+      hairColor: string;
+      robe: string;
+      outfit: OutfitId;
+      back: BackId;
+      ornament: OrnamentId;
+      gear: Partial<Record<GearSlot, string>>;
+    }
   | { kind: 'treasure'; avatar: AvatarId }
   | { kind: 'relic'; id: string }
   | { kind: 'companion'; id: CompanionId }
@@ -31,5 +46,5 @@ export const specKey = (s: FigureSpec) => `${FIGURE_VERSION}:${JSON.stringify(s,
   v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => x != null).sort(([a], [b]) => (a < b ? -1 : 1))) : v,
 )}`;
 
-/** 出招手臂的旋轉中心（SVG 座標） */
-export const ARM_PIVOT = { x: 114, y: 122 };
+/** 戰鬥動作圖比 200×220 的立繪大，劍揮出去才不會被切掉（單位同立繪的 SVG 座標） */
+export const STRIKE_BOX = { x: -90, y: -50, w: 380, h: 285 };

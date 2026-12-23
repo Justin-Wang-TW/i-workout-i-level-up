@@ -1,6 +1,8 @@
 // v1.2 降妖：放置打怪。修士自動出招，妖物受擊倒下，關掉 App 也會繼續。
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IDLE, bossDpsNeeded, herbById, levelInfo, monsterFor, termOf, type HerbId, type MonsterDef } from '../../packages/game-core/index.ts';
+import { framesOf, moveFor, trailColors, type Hit } from '../battle/moves.ts';
+import { useBattle } from '../battle/useBattle.ts';
 import { MonsterArt } from '../components/Monster.tsx';
 import { PlayerFigure, lookOf } from '../components/PlayerFigure.tsx';
 import { Scene } from '../components/Scene.tsx';
@@ -10,8 +12,6 @@ import { useGame } from '../state/GameContext.tsx';
 import { totalXp } from '../state/game.ts';
 import { collectIdle, idleView, retryIdleBoss, settleIdle } from '../state/idle.ts';
 import { getInv } from '../state/inventory.ts';
-
-const SWING_MS = 900;
 
 function reducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -47,7 +47,7 @@ export function IdleKeeper() {
 /** 戰鬥畫面：修士在左、妖物在右 */
 function Arena({ height = 230, figure = 120 }: { height?: number; figure?: number }) {
   const { save, today } = useGame();
-  const now = useTicker(200);
+  const [now, setNow] = useState(() => new Date());
   const v = idleView(save, today, now);
   const player = save.player!;
   const realm = levelInfo(totalXp(save)).realm.id;
@@ -55,11 +55,22 @@ function Arena({ height = 230, figure = 120 }: { height?: number; figure?: numbe
   const look = lookOf(player);
   const still = reducedMotion() || v.full;
 
-  // 每次出招都換一個 key，讓斬擊、傷害數字、受擊動畫重播
-  const [swing, setSwing] = useState(0);
+  const avatar = player.avatar;
+  const { relic, robe } = inv.equipped;
+  const move = useMemo(() => moveFor(avatar, { relic }), [avatar, relic]);
+  const frames = useMemo(() => framesOf(move), [move]);
+  const trail = useMemo(() => trailColors({ robe }), [robe]);
+
+  // 血量與傷害數字都在「打到」的那一刻才更新，畫面和出招同步
+  const [blow, setBlow] = useState<{ n: number; crit: boolean } | null>(null);
+  const onHit = useCallback((_h: Hit, crit: boolean) => {
+    setNow(new Date());
+    setBlow((b) => ({ n: (b?.n ?? 0) + 1, crit }));
+  }, []);
+  const stage = useBattle({ move, trail, paused: still, onHit });
   useEffect(() => {
-    if (still) return;
-    const t = window.setInterval(() => setSwing((n) => n + 1), SWING_MS);
+    if (!still) return;
+    const t = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(t);
   }, [still]);
 
@@ -78,32 +89,33 @@ function Arena({ height = 230, figure = 120 }: { height?: number; figure?: numbe
     prev.current = { key: killKey, m: v.monster, boss: v.boss };
   }, [killKey, v.monster, v.boss, still]);
 
-  const dmg = Math.max(1, Math.round((v.power.dps * SWING_MS) / 1000));
-  const crit = swing % 7 === 6;
+  const dmg = Math.max(1, Math.round((v.power.dps * move.dur) / move.hits.length));
   const mSize = v.boss ? figure * 1.15 : figure * 0.85;
 
   return (
     <div className="arena">
       <Scene id={look.scene} height={height} season={seasonFx(termOf(today).id)}>
-        <div className="arena-stage">
+        <div className="arena-stage" ref={stage.stage}>
           <div className="arena-hud">
             <span className="arena-stage-no">第 {v.state.stage} 關</span>
             <span className="arena-wave">
               {v.boss ? '頭目' : v.state.stuck ? '修煉中' : `${v.state.kills + 1} / ${IDLE.killsPerStage}`}
             </span>
           </div>
-          <div className={`arena-player ${still ? '' : 'fighting'}`}>
-            <PlayerFigure player={player} realm={realm} size={figure} gear={inv.equipped} animate={!still} pose="fight" />
+          <div className="arena-player" ref={stage.player}>
+            <PlayerFigure
+              player={player}
+              realm={realm}
+              size={figure}
+              gear={inv.equipped}
+              animate={!still}
+              pose="fight"
+              frames={still ? undefined : frames}
+              weapon={move.weapon}
+              strikeRef={stage.figure}
+            />
           </div>
-          {!still && (
-            <>
-              <span key={`q${swing}`} className={`qi-bolt ${crit ? 'crit' : ''}`} aria-hidden="true" />
-              <svg key={`s${swing}`} className="slash" viewBox="0 0 60 60" aria-hidden="true">
-                <path d="M8 50 Q30 40 52 8" stroke="#fff6cf" strokeWidth="5" fill="none" strokeLinecap="round" />
-                <path d="M14 54 Q36 42 54 16" stroke="#f2c14e" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.8" />
-              </svg>
-            </>
-          )}
+          <canvas className="arena-fx" ref={stage.canvas} aria-hidden="true" />
           <div className="arena-monster">
             <div className="m-hp">
               <span className="m-name">
@@ -112,8 +124,8 @@ function Arena({ height = 230, figure = 120 }: { height?: number; figure?: numbe
               </span>
               <ProgressBar value={v.hpLeft * v.hp} max={v.hp} tone={v.boss ? 'gold' : 'jade'} />
             </div>
-            <div className="m-body" key={`m${killKey}`}>
-              <div className={still ? '' : 'm-hit'} key={`h${swing}`}>
+            <div className="m-react" ref={stage.foe}>
+              <div className="m-body" key={`m${killKey}`}>
                 <MonsterArt m={v.monster} boss={v.boss} size={mSize} />
               </div>
             </div>
@@ -122,9 +134,9 @@ function Arena({ height = 230, figure = 120 }: { height?: number; figure?: numbe
                 <MonsterArt m={dying.m} boss={dying.boss} size={dying.boss ? figure * 1.15 : figure * 0.85} />
               </div>
             )}
-            {!still && (
-              <span key={`n${swing}`} className={`dmg-num mono ${crit ? 'crit' : ''}`} aria-hidden="true">
-                {crit ? `${dmg * 2}!` : dmg}
+            {!still && blow && (
+              <span key={`n${blow.n}`} className={`dmg-num mono ${blow.crit ? 'crit' : ''}`} aria-hidden="true">
+                {blow.crit ? `${dmg * 2}!` : dmg}
               </span>
             )}
           </div>
