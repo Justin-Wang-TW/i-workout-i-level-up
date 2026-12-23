@@ -1,7 +1,9 @@
 // 簡易 Service Worker：讓加入主畫面的網頁可以離線開啟。
 // 每次發佈新版時把 VERSION 加 1，舊快取就會被清除。
-const VERSION = 'v21';
+const VERSION = 'v22';
 const CACHE = `iwlu-${VERSION}`;
+// 配樂檔案大又很少變動，另外存放，改版時不用重新下載
+const BGM = 'iwlu-bgm';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -14,7 +16,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== 'iwlu-figures').map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== 'iwlu-figures' && k !== BGM).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -37,7 +39,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // JS、CSS、圖示：先用快取，沒有再連網並存起來
+  // JS、CSS、圖示、配樂：先用快取，沒有再連網並存起來
+  const store = new URL(req.url).pathname.includes('/bgm/') ? BGM : CACHE;
   event.respondWith(
     caches.match(req).then(
       (hit) =>
@@ -45,7 +48,7 @@ self.addEventListener('fetch', (event) => {
         fetch(req).then((res) => {
           if (res.ok) {
             const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
+            caches.open(store).then((c) => c.put(req, copy));
           }
           return res;
         }),

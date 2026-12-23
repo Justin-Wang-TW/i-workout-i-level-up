@@ -93,6 +93,25 @@ textarea {
   align-items: center;
   padding: 6px 2px 10px;
 }
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.bgm-toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -8px -8px -8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.bgm-toggle.on {
+  color: var(--jade);
+}
 .brand {
   font-family: var(--serif);
   font-weight: 700;
@@ -3604,4 +3623,9 @@ textarea:focus {
 .train-level small {
   font-weight: 400;
   opacity: 0.7;
+}
+
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--jade);
 }

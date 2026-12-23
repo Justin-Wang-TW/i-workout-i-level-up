@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useBgm } from '../audio/bgm.ts';
 import { COURSE_LABEL, DIFFICULTY_LABEL, MAX_LEVEL, planMinutes, restBefore, trainingPlan, type Course, type Effort, type TrainingStep } from '../../packages/game-core/index.ts';
 import { ExerciseDemo } from '../components/ExerciseDemo.tsx';
 import { Panel, ProgressBar } from '../components/ui.tsx';
@@ -39,6 +40,7 @@ function useCountdown(seconds: number, running: boolean, onEnd: () => void, rese
 export function Workout({ onClose }: { onClose: () => void }) {
   const { save, today, update, notify } = useGame();
   const player = save.player!;
+  useBgm('training');
   const [course, setCourse] = useState<Course>('daily');
   // 份量在打開時就固定，完成後升層不會改動正在顯示的內容
   const [points] = useState(() => trainingPoints(save, today));

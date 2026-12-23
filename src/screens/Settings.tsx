@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { DIFFICULTY_LABEL, GAME_CONFIG, type Difficulty } from '../../packages/game-core/index.ts';
+import { setBgm, useBgmPrefs } from '../audio/bgm.ts';
 import { CULTIVATORS } from '../components/Cultivator.tsx';
 import { Chibi } from '../components/Chibi.tsx';
 import { defaultLook } from '../components/look.ts';
@@ -11,6 +12,27 @@ import { RestPanel } from './Rest.tsx';
 import { EMPTY_SAVE } from '../state/types.ts';
 import { CloudSavePanel, RemindersPanel, SyncHealthPanel } from './CloudPanels.tsx';
 import { StepGoalField } from './Season.tsx';
+
+function BgmPanel() {
+  const { on, volume } = useBgmPrefs();
+  return (
+    <Panel title="背景音樂">
+      <div className="segmented">
+        <button className={on ? 'active' : ''} onClick={() => setBgm({ on: true })}>
+          開啟
+        </button>
+        <button className={on ? '' : 'active'} onClick={() => setBgm({ on: false })}>
+          關閉
+        </button>
+      </div>
+      <label className="field">
+        <span>音量</span>
+        <input type="range" min={5} max={100} step={5} value={Math.round(volume * 100)} disabled={!on} onChange={(e) => setBgm({ volume: Number(e.target.value) / 100 })} />
+      </label>
+      <p className="hint">洞府、任務、降妖、淬體與問卦各有不同曲子。設定只存在這支裝置。</p>
+    </Panel>
+  );
+}
 
 export function Settings() {
   const { save, today, update, replace, notify } = useGame();
@@ -112,6 +134,8 @@ export function Settings() {
         </div>
         <StepGoalField />
       </Panel>
+
+      <BgmPanel />
 
       <CloudSavePanel />
 

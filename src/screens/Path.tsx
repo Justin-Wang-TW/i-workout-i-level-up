@@ -1,4 +1,6 @@
 // 「修行」分頁：六十六日築基、功法、出門歷練、靈田丹房、法寶
+import { useBgm } from '../audio/bgm.ts';
+import { trackForSection } from '../audio/scenes.ts';
 import { useState } from 'react';
 import { BossSection } from './Season.tsx';
 import { BattleSection } from './Battle.tsx';
@@ -104,6 +106,7 @@ function StoneBar() {
 
 export function Path({ initial = 'path' }: { initial?: Section }) {
   const [section, setSection] = useState<Section>(initial);
+  useBgm(trackForSection(section));
   return (
     <div className="screen">
       <StoneBar />

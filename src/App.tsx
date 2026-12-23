@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { levelInfo } from '../packages/game-core/index.ts';
+import { setBgm, useBgmBase, useBgmPrefs } from './audio/bgm.ts';
+import { trackForTab } from './audio/scenes.ts';
 import { Breakthrough } from './components/Breakthrough.tsx';
 import { Celebration } from './components/Celebration.tsx';
 import {
@@ -129,6 +131,20 @@ function Toasts() {
   );
 }
 
+function BgmToggle() {
+  const { on } = useBgmPrefs();
+  return (
+    <button className={`bgm-toggle ${on ? 'on' : ''}`} aria-pressed={on} aria-label="背景音樂" title="背景音樂" onClick={() => setBgm({ on: !on })}>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M9 18V6l10-2v12" />
+        <circle cx="6.5" cy="18" r="2.5" />
+        <circle cx="16.5" cy="16" r="2.5" />
+        {!on && <path d="M3 3l18 18" />}
+      </svg>
+    </button>
+  );
+}
+
 function Shell() {
   const { save, today } = useGame();
   const [tab, setTabState] = useState<Tab>(() => {
@@ -144,6 +160,7 @@ function Shell() {
     navigator.serviceWorker?.addEventListener('message', onMsg);
     return () => navigator.serviceWorker?.removeEventListener('message', onMsg);
   }, []);
+  useBgmBase(trackForTab(tab));
   // 切換分頁時回到頂端
   const setTab = (t: Tab) => {
     setTabState(t);
@@ -174,7 +191,10 @@ function Shell() {
     <div className="app">
       <header className="topbar">
         <span className="brand">我運動，我升級<small>修仙錄</small></span>
-        <span className="muted mono">{today}</span>
+        <span className="topbar-right">
+          <span className="muted mono">{today}</span>
+          <BgmToggle />
+        </span>
       </header>
       <main>
         <ConflictBanner />
