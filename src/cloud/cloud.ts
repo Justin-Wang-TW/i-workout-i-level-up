@@ -16,11 +16,9 @@ export function isCloudConfigured(): boolean {
   return (URL_.startsWith('https://') || URL_.startsWith('http://localhost')) && KEY.length > 20;
 }
 
-export type SyncEvent = 'bed' | 'wake' | 'start' | 'walk' | 'run' | 'other';
-
-/** 貼進捷徑的專用網址。步數用的以「steps=」結尾，捷徑把數字接在後面就好 */
-export function syncUrl(token: string, use: 'steps' | SyncEvent): string {
-  return `${URL_}/functions/v1/sync-health?k=${encodeURIComponent(token)}&${use === 'steps' ? 'steps=' : `e=${use}`}`;
+/** 貼進捷徑的專用網址。只送步數用的以「steps=」結尾，捷徑把數字接在後面就好 */
+export function syncUrl(token: string, only?: 'steps'): string {
+  return `${URL_}/functions/v1/sync-health?k=${encodeURIComponent(token)}${only ? `&${only}=` : ''}`;
 }
 
 interface Session {

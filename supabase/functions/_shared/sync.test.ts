@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseSleep, parseWhen } from './healthText.ts';
 import { handleUrlSync } from './urlSync.ts';
 import {
   classifyWorkout,
@@ -36,7 +37,7 @@ function memoryDb() {
       return health.get(`${userId}|${day}`)?.sleep_hours ?? null;
     },
     async addWorkout(row) {
-      workouts = workouts.concat(row);
+      workouts = workouts.filter((w) => !(w.user_id === row.user_id && w.start_at === row.start_at && w.type === row.type)).concat(row);
     },
     async replaceShortcutWorkouts(userId, day, rows) {
       workouts = workouts.filter((w) => !(w.user_id === userId && w.day === day && w.source === 'shortcut')).concat(rows);
@@ -247,5 +248,68 @@ describe('專用網址同步', () => {
     expect(m.health.get('u1|2026-11-25')?.sleep_hours).toBe(7);
     expect(await (await open(m, k, '&e=wake', at('2026-11-25T02:00:00Z'))).text()).toContain('已經記錄過');
     expect(m.health.get('u1|2026-11-25')?.sleep_hours).toBe(7);
+  });
+});
+
+describe('一個捷徑送全部', () => {
+  const NOON = new Date('2026-12-26T14:00:00Z'); // 台北 22:00
+  const line = (a: string, b: string, k: string) => `2026-12-${a}:00+08:00|2026-12-${b}:00+08:00|${k}`;
+  const send = (m: ReturnType<typeof memoryDb>, k: string, body: unknown) =>
+    handleUrlSync(
+      new Request(`https://x.supabase.co/functions/v1/sync-health?k=${k}`, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) }),
+      m.db,
+      NOON,
+    );
+
+  it('日期格式', () => {
+    expect(parseWhen('2026-12-26T06:30:00+08:00')).toBe(Date.UTC(2026, 11, 25, 22, 30));
+    expect(parseWhen('2026-12-26T06:30:00+0800')).toBe(Date.UTC(2026, 11, 25, 22, 30));
+    expect(parseWhen('2026年12月25日 晚上11:02')).toBe(Date.UTC(2026, 11, 25, 15, 2));
+    expect(parseWhen('2026/12/26 上午12:05')).toBe(Date.UTC(2026, 11, 25, 16, 5));
+    expect(parseWhen('2026-12-26')).toBeNull();
+  });
+
+  it('睡眠：扣掉清醒、重疊只算一次；只有臥床時用臥床', () => {
+    const night = [
+      line('25T22:50', '26T07:00', '臥床'),
+      line('25T23:00', '26T02:00', '核心'),
+      line('26T02:00', '26T02:20', '清醒'),
+      line('26T02:20', '26T06:50', '快速動眼期'),
+      line('26T02:20', '26T06:50', '睡眠中'),
+      line('26T13:00', '26T13:40', '核心'),
+    ];
+    expect(parseSleep(night.join('\n'), NOON, 'Asia/Taipei').hours).toEqual({ '2026-12-26': 7.5 });
+    expect(parseSleep([line('25T23:00', '26T06:00', '在床上')], NOON, 'Asia/Taipei').hours).toEqual({ '2026-12-26': 7 });
+  });
+
+  it('三種資料一起寫入，重送不重複', async () => {
+    const m = memoryDb();
+    const k = await makeToken(m);
+    const body = {
+      steps: '9,000',
+      sleep: line('25T23:00', '26T06:30', '睡眠中'),
+      workouts: [line('26T07:10', '26T07:40', '戶外跑步'), line('26T07:10', '26T07:40', '跑步'), line('25T19:00', '25T19:35', '游泳'), '亂寫'].join('\n'),
+    };
+    const said = await (await send(m, k, body)).text();
+    expect(said).toContain('12/26 已同步・9,000 步・睡眠 7.5 小時・戶外跑步 30 分鐘');
+    expect(said).toContain('1 行看不懂，例如：亂寫');
+    await send(m, k, body);
+    expect(m.health.get('u1|2026-12-26')).toMatchObject({ steps: 9000, sleep_hours: 7.5 });
+    expect(m.workouts.map((w) => [w.day, w.type, w.duration_min])).toEqual([
+      ['2026-12-25', 'other', 35],
+      ['2026-12-26', 'running', 30],
+    ]);
+  });
+
+  it('讀不到資料時不蓋掉已有的數字，也不寫入', async () => {
+    const m = memoryDb();
+    const k = await makeToken(m);
+    await send(m, k, { steps: 5000, sleep: line('25T23:00', '26T06:30', '核心') });
+    expect(await (await send(m, k, { steps: '', sleep: '', workouts: '' })).text()).toContain('沒有讀到健康資料');
+    expect(await (await send(m, k, { steps: 5100, sleep: line('26T02:00', '26T06:30', '核心') })).text()).toContain('已同步・5,100 步');
+    expect(m.health.get('u1|2026-12-26')).toMatchObject({ steps: 5100, sleep_hours: 7.5 });
+    expect((await send(m, k, 'steps=1')).status).toBe(400);
+    expect((await send(m, k, { steps: 200000 })).status).toBe(422);
+    expect((await send(m, 'iwlu_wrong', { steps: 1 })).status).toBe(401);
   });
 });
