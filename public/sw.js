@@ -1,6 +1,6 @@
 // 簡易 Service Worker：讓加入主畫面的網頁可以離線開啟。
 // 每次發佈新版時把 VERSION 加 1，舊快取就會被清除。
-const VERSION = 'v23';
+const VERSION = 'v24';
 const CACHE = `iwlu-${VERSION}`;
 // 配樂檔案大又很少變動，另外存放，改版時不用重新下載；換曲子時名稱加 1，舊檔才會清掉
 const BGM = 'iwlu-bgm-2';

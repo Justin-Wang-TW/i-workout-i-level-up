@@ -274,8 +274,8 @@ export function Status({
           ))}
         </ul>
         <div className="water-actions">
-          <button className="btn btn-primary" onClick={onOpenWorkout} disabled={day.bodyweightDone}>
-            {day.bodyweightDone ? '淬體已完成' : '修煉淬體功法'}
+          <button className="btn btn-primary" onClick={onOpenWorkout}>
+            {day.bodyweightDone ? '再練一次淬體' : '修煉淬體功法'}
           </button>
           <button className="btn btn-primary" onClick={onOpenWalk}>
             行功（GPS 記錄路線）

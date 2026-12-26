@@ -3,7 +3,7 @@ import { COURSE_LABEL, DIFFICULTY_LABEL, MAX_LEVEL, planMinutes, restBefore, tra
 import { ExerciseDemo } from '../components/ExerciseDemo.tsx';
 import { Panel, ProgressBar } from '../components/ui.tsx';
 import { useGame } from '../state/GameContext.tsx';
-import { completeBodyweight, rateBodyweight, trainingPoints, updatePlayer } from '../state/game.ts';
+import { completeBodyweight, getDayLog, rateBodyweight, trainingPoints, updatePlayer } from '../state/game.ts';
 
 const EFFORTS: { id: Effort; label: string; reply: string }[] = [
   { id: 'easy', label: '太輕鬆', reply: '好，下次直接加量。' },
@@ -44,6 +44,8 @@ export function Workout({ onClose }: { onClose: () => void }) {
   const [points] = useState(() => trainingPoints(save, today));
   const plan = trainingPlan(today, player.difficulty, points, course);
   const menu = plan.steps;
+  // 今天已練過、再練一次：可以無限次進入，但修為與累進進度每天只算一次
+  const [extra, setExtra] = useState(() => getDayLog(save, today).bodyweightDone);
   const [effort, setEffort] = useState<Effort | null>(null);
   const next = trainingPlan(today, player.difficulty, trainingPoints(save, today), course);
   const [phase, setPhase] = useState<Phase>(player.safetyAcknowledged ? { kind: 'intro' } : { kind: 'safety' });
@@ -56,9 +58,11 @@ export function Workout({ onClose }: { onClose: () => void }) {
     if (phase.kind !== 'exercise') return;
     setRunning(false);
     if (phase.index >= menu.length - 1) {
+      const again = getDayLog(save, today).bodyweightDone;
+      setExtra(again);
       update((s) => completeBodyweight(s, today));
       setPhase({ kind: 'done' });
-      notify('【淬體功法】功成！', '前往「任務」領取修為');
+      notify('【淬體功法】功成！', again ? '今日加練完成' : '前往「任務」領取修為');
     } else {
       setPhase({ kind: 'rest', next: phase.index + 1 });
     }
@@ -132,6 +136,7 @@ export function Workout({ onClose }: { onClose: () => void }) {
               </span>
               <span className="muted">{plan.toNext ? `再練 ${plan.toNext} 次就加量` : '已到最高層'}</span>
             </p>
+            {extra && <p className="hint">今天已經練過了，可以繼續加練；修為與層數進度每天只算一次。</p>}
             <ol className="menu-list with-demo">
               {plan.menu.map((m, i) => (
                 <li key={i}>
@@ -199,23 +204,31 @@ export function Workout({ onClose }: { onClose: () => void }) {
 
         {phase.kind === 'done' && (
           <Panel title="【天道】功課圓滿">
-            <p>今日淬體功法已修煉完畢，筋骨又堅韌了幾分。前往「任務」領取修為吧！</p>
-            <p className="muted">今天的份量感覺如何？</p>
-            <div className="segmented">
-              {EFFORTS.map((e) => (
-                <button
-                  key={e.id}
-                  className={effort === e.id ? 'active' : ''}
-                  disabled={effort !== null}
-                  onClick={() => {
-                    setEffort(e.id);
-                    update((s) => rateBodyweight(s, today, e.id));
-                  }}
-                >
-                  {e.label}
-                </button>
-              ))}
-            </div>
+            <p>
+              {extra
+                ? '加練完成，筋骨又堅韌了幾分。修為與層數進度每天只算一次，想再練隨時可以回來。'
+                : '今日淬體功法已修煉完畢，筋骨又堅韌了幾分。前往「任務」領取修為吧！'}
+            </p>
+            {!extra && (
+              <>
+                <p className="muted">今天的份量感覺如何？</p>
+                <div className="segmented">
+                  {EFFORTS.map((e) => (
+                    <button
+                      key={e.id}
+                      className={effort === e.id ? 'active' : ''}
+                      disabled={effort !== null}
+                      onClick={() => {
+                        setEffort(e.id);
+                        update((s) => rateBodyweight(s, today, e.id));
+                      }}
+                    >
+                      {e.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             <p className="train-level">
               <b>
                 下次第 {next.level} 層<small> / {MAX_LEVEL}</small>
