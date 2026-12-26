@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { handleUrlSync } from './urlSync.ts';
 import {
   classifyWorkout,
   handleCreateToken,
@@ -15,20 +16,27 @@ import {
 const NOW = new Date('2026-11-24T15:30:00Z');
 
 function memoryDb() {
-  const tokens: { user_id: string; token_hash: string; revoked_at: string | null; last_used_at?: string }[] = [];
+  const tokens: { user_id: string; token_hash: string; revoked_at: string | null; last_used_at?: string; open_at?: string | null; sleep_at?: string | null }[] = [];
   const health = new Map<string, DailyHealthRow>();
   let workouts: WorkoutRow[] = [];
   const db: SyncDb = {
     async findActiveToken(h) {
       const t = tokens.find((x) => x.token_hash === h && !x.revoked_at);
-      return t ? { user_id: t.user_id } : null;
+      return t ? { user_id: t.user_id, open_at: t.open_at, sleep_at: t.sleep_at } : null;
     },
-    async touchToken(h, at) {
+    async touchToken(h, at, patch = {}) {
       const t = tokens.find((x) => x.token_hash === h);
-      if (t) t.last_used_at = at;
+      if (t) Object.assign(t, { last_used_at: at }, patch);
     },
     async upsertDailyHealth(row) {
-      health.set(`${row.user_id}|${row.date}`, row);
+      const key = `${row.user_id}|${row.date}`;
+      health.set(key, { ...health.get(key), ...row });
+    },
+    async getSleepHours(userId, day) {
+      return health.get(`${userId}|${day}`)?.sleep_hours ?? null;
+    },
+    async addWorkout(row) {
+      workouts = workouts.concat(row);
     },
     async replaceShortcutWorkouts(userId, day, rows) {
       workouts = workouts.filter((w) => !(w.user_id === userId && w.day === day && w.source === 'shortcut')).concat(rows);
@@ -164,5 +172,67 @@ describe('sync-health', () => {
     const m = memoryDb();
     const token = await makeToken(m);
     expect((await handleSync(post('not json', token), m.db, NOW)).status).toBe(400);
+  });
+});
+
+describe('專用網址同步', () => {
+  const open = (m: ReturnType<typeof memoryDb>, k: string, rest: string, now = NOW) =>
+    handleUrlSync(new Request(`https://x.supabase.co/functions/v1/sync-health?k=${k}${rest}`), m.db, now);
+  const at = (iso: string) => new Date(iso);
+
+  it('網址後面接上步數就能同步，保留同一天的其他資料', async () => {
+    const m = memoryDb();
+    const k = await makeToken(m);
+    await handleSync(post({ steps: 5000, walkRunKm: 3.2, exerciseMin: 20 }, k), m.db, NOW);
+    const res = await open(m, k, '&steps=8,423');
+    expect(res.status).toBe(200);
+    const said = await res.text();
+    expect(said).toContain('已同步・8,423 步');
+    expect(m.health.get('u1|2026-11-24')).toMatchObject({ steps: 8423, walk_run_km: 3.2 });
+    expect(m.workouts.length).toBe(1);
+  });
+
+  it('讀不到步數時不會蓋掉已有的數字', async () => {
+    const m = memoryDb();
+    const k = await makeToken(m);
+    await open(m, k, '&steps=6000.4');
+    for (const s of ['&steps=', '&steps=0', '']) expect(await (await open(m, k, s)).text()).toContain('沒有讀到步數');
+    expect(m.health.get('u1|2026-11-24')?.steps).toBe(6000);
+    expect((await open(m, k, '&steps=200000')).status).toBe(422);
+  });
+
+  it('網址錯誤或重新產生後失效', async () => {
+    const m = memoryDb();
+    const k = await makeToken(m);
+    expect((await open(m, 'iwlu_wrong', '&steps=1')).status).toBe(401);
+    expect((await open(m, '', '&steps=1')).status).toBe(401);
+    await makeToken(m);
+    expect((await open(m, k, '&steps=1')).status).toBe(401);
+  });
+
+  it('體能訓練：開始到結束算出分鐘數，同一次不會重複記', async () => {
+    const m = memoryDb();
+    const k = await makeToken(m);
+    expect((await open(m, k, '&e=run')).status).toBe(422);
+    await open(m, k, '&e=start', at('2026-11-24T10:00:00Z'));
+    expect(await (await open(m, k, '&e=run', at('2026-11-24T10:34:00Z'))).text()).toContain('跑步 34 分鐘');
+    expect(m.workouts).toMatchObject([{ type: 'running', duration_min: 34, day: '2026-11-24' }]);
+    expect((await open(m, k, '&e=run', at('2026-11-24T10:35:00Z'))).status).toBe(422);
+    expect((await open(m, k, '&e=toString')).status).toBe(422);
+    expect(m.workouts.length).toBe(1);
+  });
+
+  it('睡眠：半夜醒來接著算，記在起床那天，午睡不會蓋掉', async () => {
+    const m = memoryDb();
+    const k = await makeToken(m);
+    await open(m, k, '&e=bed', at('2026-11-24T15:00:00Z')); // 台北 23:00
+    await open(m, k, '&e=wake', at('2026-11-24T19:00:00Z')); // 03:00
+    await open(m, k, '&e=bed', at('2026-11-24T19:10:00Z'));
+    expect(await (await open(m, k, '&e=wake', at('2026-11-24T22:30:00Z'))).text()).toContain('7.5 小時');
+    expect(m.health.get('u1|2026-11-25')?.sleep_hours).toBe(7.5);
+    await open(m, k, '&e=bed', at('2026-11-25T05:00:00Z'));
+    await open(m, k, '&e=wake', at('2026-11-25T06:30:00Z'));
+    expect(m.health.get('u1|2026-11-25')?.sleep_hours).toBe(7.5);
+    expect(m.health.get('u1|2026-11-25')?.steps).toBeUndefined();
   });
 });

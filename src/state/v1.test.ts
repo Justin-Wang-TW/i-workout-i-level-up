@@ -72,6 +72,13 @@ describe('子午入定', () => {
     expect(q.completed).toBe(true);
     expect(q.manualOnly).toBe(false);
   });
+  it('只收到睡眠的日子，不動手動輸入的步數，也不算收到步數', () => {
+    const s = applyCloudHealth(setManualSteps(fresh(), '2026-12-01', 4000), [shortcutDay('2026-12-01', 0, 7.5)], []);
+    expect(s.days['2026-12-01'].steps).toBe(4000);
+    expect(s.days['2026-12-01'].stepsSource).toBe('manual');
+    expect(s.cloud?.syncedDays).toEqual([]);
+  });
+
   it('手動記錄減半，且不覆蓋捷徑資料', () => {
     let s = setManualSleep(fresh(), '2026-12-01', 8);
     expect(dailyStatus(s, '2026-12-01').find((x) => x.def.code === 'sleep_7')!.baseXp).toBe(10);

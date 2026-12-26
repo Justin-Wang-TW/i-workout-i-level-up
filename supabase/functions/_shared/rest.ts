@@ -1,5 +1,5 @@
 // 以 Supabase REST（PostgREST）實作 SyncDb，使用 service role 權限（只在 Edge Function 內使用）。
-import type { DailyHealthRow, SyncDb, WorkoutRow } from './sync.ts';
+import type { DailyHealthRow, SyncDb, TokenOwner, WorkoutRow } from './sync.ts';
 
 type FetchLike = typeof fetch;
 
@@ -22,15 +22,15 @@ export function restDb(baseUrl: string, serviceKey: string, f: FetchLike = fetch
   const rest = `${baseUrl.replace(/\/$/, '')}/rest/v1`;
   return {
     async findActiveToken(tokenHash) {
-      const url = `${rest}/sync_tokens?select=user_id&token_hash=eq.${encodeURIComponent(tokenHash)}&revoked_at=is.null&limit=1`;
+      const url = `${rest}/sync_tokens?select=user_id,open_at,sleep_at&token_hash=eq.${encodeURIComponent(tokenHash)}&revoked_at=is.null&limit=1`;
       const res = await check(await f(url, { headers: headers(serviceKey) }), '查詢金鑰');
-      const rows = (await res.json()) as { user_id: string }[];
+      const rows = (await res.json()) as TokenOwner[];
       return rows[0] ?? null;
     },
-    async touchToken(tokenHash, at) {
+    async touchToken(tokenHash, at, patch = {}) {
       const url = `${rest}/sync_tokens?token_hash=eq.${encodeURIComponent(tokenHash)}`;
       await check(
-        await f(url, { method: 'PATCH', headers: headers(serviceKey, { Prefer: 'return=minimal' }), body: JSON.stringify({ last_used_at: at }) }),
+        await f(url, { method: 'PATCH', headers: headers(serviceKey, { Prefer: 'return=minimal' }), body: JSON.stringify({ last_used_at: at, ...patch }) }),
         '更新金鑰使用時間',
       );
     },
@@ -43,6 +43,22 @@ export function restDb(baseUrl: string, serviceKey: string, f: FetchLike = fetch
           body: JSON.stringify(row),
         }),
         '寫入每日健康資料',
+      );
+    },
+    async getSleepHours(userId, day) {
+      const url = `${rest}/daily_health?select=sleep_hours&user_id=eq.${encodeURIComponent(userId)}&date=eq.${day}&limit=1`;
+      const res = await check(await f(url, { headers: headers(serviceKey) }), '查詢睡眠');
+      const rows = (await res.json()) as { sleep_hours: number | null }[];
+      return rows[0]?.sleep_hours == null ? null : Number(rows[0].sleep_hours);
+    },
+    async addWorkout(row: WorkoutRow) {
+      await check(
+        await f(`${rest}/workouts?on_conflict=user_id,start_at,type`, {
+          method: 'POST',
+          headers: headers(serviceKey, { Prefer: 'resolution=merge-duplicates,return=minimal' }),
+          body: JSON.stringify(row),
+        }),
+        '寫入體能訓練',
       );
     },
     async replaceShortcutWorkouts(userId: string, day: string, rows: WorkoutRow[]) {

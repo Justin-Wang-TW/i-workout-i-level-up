@@ -8,26 +8,19 @@ const DEFAULT_KEY =
 const URL_ = ((import.meta.env.VITE_SUPABASE_URL as string | undefined) || DEFAULT_URL).replace(/\/$/, '');
 const KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || DEFAULT_KEY;
 const SESSION_KEY = 'iwlu-cloud-session';
+const SYNC_KEY = 'iwlu-sync-key';
 
 export const SHORTCUT_NAME = '我運動我升級同步';
-
-/** 捷徑的 iCloud 分享連結（建立並分享捷徑後填入；空字串＝尚未提供） */
-export const SHORTCUT_INSTALL_URL = '';
-
-/** 把同步金鑰交給捷徑保存（捷徑收到 iwlu_ 開頭的文字會存成檔案） */
-export function shortcutLinkUrl(token: string): string {
-  return `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}&input=text&text=${encodeURIComponent(token)}`;
-}
-
-/** 建議的捷徑自動化時間（每天 4 次） */
-export const SYNC_TIMES = ['12:00', '18:00', '22:00', '23:50'];
 
 export function isCloudConfigured(): boolean {
   return (URL_.startsWith('https://') || URL_.startsWith('http://localhost')) && KEY.length > 20;
 }
 
-export function syncEndpoint(): string {
-  return `${URL_}/functions/v1/sync-health`;
+export type SyncEvent = 'bed' | 'wake' | 'start' | 'walk' | 'run' | 'other';
+
+/** 貼進捷徑的專用網址。步數用的以「steps=」結尾，捷徑把數字接在後面就好 */
+export function syncUrl(token: string, use: 'steps' | SyncEvent): string {
+  return `${URL_}/functions/v1/sync-health?k=${encodeURIComponent(token)}&${use === 'steps' ? 'steps=' : `e=${use}`}`;
 }
 
 interface Session {
@@ -111,7 +104,7 @@ export async function ensureSession(): Promise<Session> {
     } catch {
       // 換發失敗（例如很久沒用）→ 重新匿名登入；需重新產生同步金鑰
       saveSession(null);
-      throw new Error('登入已失效，請重新產生同步金鑰並更新捷徑');
+      throw new Error('登入已失效，請到設定重新產生網址並更新捷徑');
     }
   }
   const created = toSession(await authPost('signup', { data: {} }));
@@ -139,11 +132,26 @@ async function authed(path: string, init: RequestInit = {}): Promise<Response> {
   }
 }
 
-/** 產生新的同步金鑰（舊的會失效）。金鑰只會顯示這一次 */
+/** 這支裝置存的同步金鑰。只存在本機，不進存檔與雲端備份；換了帳號就不再使用 */
+export function loadSyncKey(): string | null {
+  try {
+    const k = JSON.parse(localStorage.getItem(SYNC_KEY) ?? 'null') as { token: string; user_id: string } | null;
+    return k && k.user_id === loadSession()?.user_id ? k.token : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 產生新的同步金鑰（舊的會失效），並存在這支裝置，之後可以再複製網址 */
 export async function createSyncToken(): Promise<string> {
   const res = await authed('/functions/v1/create-sync-token', { method: 'POST', body: '{}' });
   const data = (await res.json().catch(() => ({}))) as { ok?: boolean; token?: string; error?: string };
   if (!res.ok || !data.token) throw new Error(data.error || `產生金鑰失敗（HTTP ${res.status}）`);
+  try {
+    localStorage.setItem(SYNC_KEY, JSON.stringify({ token: data.token, user_id: loadSession()?.user_id }));
+  } catch {
+    /* 存不下來時，這次畫面上仍可複製 */
+  }
   return data.token;
 }
 
