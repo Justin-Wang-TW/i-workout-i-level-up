@@ -120,12 +120,12 @@ export function resetSession(): void {
   saveSession(null);
 }
 
-async function authed(path: string, init: RequestInit = {}): Promise<Response> {
-  const s = await ensureSession();
+async function authed(path: string, init: RequestInit = {}, accessToken?: string): Promise<Response> {
+  const token = accessToken ?? (await ensureSession()).access_token;
   try {
     return await fetch(`${URL_}${path}`, {
       ...init,
-      headers: { apikey: KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+      headers: { apikey: KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
     });
   } catch {
     throw new Error('連不上雲端，請確認網路後再試');
@@ -249,8 +249,9 @@ export async function fetchSaveMeta(): Promise<CloudSaveMeta | null> {
   return rows[0] ?? null;
 }
 
-export async function fetchCloudSave<T>(): Promise<{ data: T; updated_at: string; device_id: string | null } | null> {
-  const res = await authed('/rest/v1/saves?select=data,updated_at,device_id');
+/** 預設讀目前身分的存檔；傳入 login 時改讀剛登入、尚未採用的帳號 */
+export async function fetchCloudSave<T>(login?: PendingLogin): Promise<{ data: T; updated_at: string; device_id: string | null } | null> {
+  const res = await authed('/rest/v1/saves?select=data,updated_at,device_id', {}, login?.accessToken);
   if (!res.ok) {
     const t = await failText(res);
     if (notReady(res, t)) throw new CloudNotReadyError();
@@ -328,15 +329,38 @@ export async function setPassword(password: string): Promise<void> {
   }
 }
 
-/** 在新手機用 Email＋密碼登入（會取代這支手機目前的雲端身分） */
-export async function signInWithPassword(email: string, password: string): Promise<void> {
-  const r = await authPost('token?grant_type=password', { email: email.trim(), password });
-  saveSession(toSession(r));
+/** 用重設密碼信的憑證設定新密碼。只改密碼，不更換這個瀏覽器的雲端身分，免得本機存檔備份到別的帳號 */
+export async function resetPasswordWithToken(accessToken: string, password: string): Promise<void> {
+  const res = await authed('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password }) }, accessToken);
+  if (res.ok) return;
+  if (res.status === 401 || res.status === 403) throw new Error('連結已經過期，請重新寄一封重設密碼信');
+  const t = await failText(res);
+  if (/different from the old/i.test(t)) throw new Error('新密碼和原本的一樣，可以直接用它登入');
+  if (/weak|least|short/i.test(t)) throw new Error('密碼強度不足，請換一組更長的密碼');
+  throw new Error(t);
+}
+
+/** 已通過密碼驗證、但還沒取代這支手機雲端身分的登入 */
+export interface PendingLogin {
+  accessToken: string;
+  /** 採用這個帳號，取代這支手機目前的雲端身分 */
+  commit: () => void;
+}
+
+/** 在新手機用 Email＋密碼登入。呼叫 commit 前不會更換身分，否則自動備份可能用本機存檔蓋掉該帳號的雲端存檔 */
+export async function signInWithPassword(email: string, password: string): Promise<PendingLogin> {
+  const s = toSession(await authPost('token?grant_type=password', { email: email.trim(), password }));
+  return { accessToken: s.access_token, commit: () => saveSession(s) };
 }
 
 /** 寄送重設密碼信 */
 export async function sendPasswordReset(email: string): Promise<void> {
-  await authPost(`recover?redirect_to=${encodeURIComponent(siteUrl())}`, { email: email.trim() });
+  try {
+    await authPost(`recover?redirect_to=${encodeURIComponent(siteUrl())}`, { email: email.trim() });
+  } catch (e) {
+    if (e instanceof Error && /rate limit|security purposes/i.test(e.message)) throw new Error('寄信太頻繁，請一小時後再試');
+    throw e;
+  }
 }
 
 // ───────── 推播提醒（v1.0 起） ─────────
