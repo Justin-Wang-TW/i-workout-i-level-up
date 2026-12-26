@@ -42,15 +42,17 @@ export function LoginRestore({ onDone, compact = false }: { onDone?: () => void;
     setBusy(true);
     setErr('');
     try {
-      await signInWithPassword(email, pw);
-      const row = await fetchCloudSave<SaveData>();
+      const account = await signInWithPassword(email, pw);
+      const row = await fetchCloudSave<SaveData>(account);
       if (!row) {
+        account.commit();
         setErr('登入成功，但雲端還沒有存檔。請先在舊手機打開遊戲讓它備份一次。');
         return;
       }
       const parsed = parseImport(JSON.stringify(row.data));
       if (!parsed?.player) throw new Error('雲端存檔格式不正確');
       if (save.player && !window.confirm(`要用雲端存檔（${parsed.player.name}・Lv ${levelInfo(totalXp(parsed)).level}）取代這支手機目前的資料嗎？`)) return;
+      account.commit();
       replace({
         ...parsed,
         deviceId: save.deviceId,
@@ -60,7 +62,7 @@ export function LoginRestore({ onDone, compact = false }: { onDone?: () => void;
       onDone?.();
     } catch (e) {
       const t = errText(e);
-      setErr(/invalid login|credentials/i.test(t) ? 'Email 或密碼不正確' : /not confirmed/i.test(t) ? '這個 Email 還沒完成驗證，請到信箱點驗證連結' : t);
+      setErr(/invalid login|credentials/i.test(t) ? 'Email 或密碼不正確。如果綁定 Email 後沒有設定過密碼，請按「忘記密碼」設定一組' : /not confirmed/i.test(t) ? '這個 Email 還沒完成驗證，請到信箱點驗證連結' : t);
     } finally {
       setBusy(false);
     }
@@ -73,7 +75,7 @@ export function LoginRestore({ onDone, compact = false }: { onDone?: () => void;
     }
     try {
       await sendPasswordReset(email);
-      notify('已寄出重設密碼信', '點信裡的連結後，回到這裡用新密碼登入');
+      notify('已寄出重設密碼信', '點最新一封信裡的連結，在打開的網頁設定新密碼，再回到這裡登入');
     } catch (e) {
       setErr(errText(e));
     }
@@ -228,6 +230,7 @@ export function CloudSavePanel() {
           </button>
         </div>
       )}
+      {confirmedEmail && !b?.email && <p className="warn-box">還差一步：請在下面設定密碼。沒有密碼，換手機或重新加入主畫面後會無法登入。</p>}
       {user?.confirmed && user.email && (
         <div className="form-row">
           <label className="field grow">

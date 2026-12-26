@@ -16,7 +16,9 @@ import { getInv } from './state/inventory.ts';
 import { Path } from './screens/Path.tsx';
 import { CloudSyncProvider } from './cloud/CloudSync.tsx';
 import { BackupProvider } from './cloud/Backup.tsx';
+import { parseAuthLink } from './cloud/authLink.ts';
 import { ConflictBanner } from './screens/CloudPanels.tsx';
+import { ResetPassword } from './screens/ResetPassword.tsx';
 import { IdleKeeper } from './screens/Battle.tsx';
 import { settleStepGoal } from './state/season.ts';
 import { GameProvider, useGame } from './state/GameContext.tsx';
@@ -257,6 +259,9 @@ function Shell() {
 }
 
 export default function App() {
+  // 從重設密碼信點進來：只顯示設定密碼，不啟動遊戲與雲端備份
+  const [link, setLink] = useState(() => parseAuthLink(window.location));
+  if (link) return <ResetPassword link={link} onClose={() => setLink(null)} />;
   return (
     <GameProvider>
       <CloudSyncProvider>
