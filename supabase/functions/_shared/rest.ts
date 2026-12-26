@@ -22,7 +22,7 @@ export function restDb(baseUrl: string, serviceKey: string, f: FetchLike = fetch
   const rest = `${baseUrl.replace(/\/$/, '')}/rest/v1`;
   return {
     async findActiveToken(tokenHash) {
-      const url = `${rest}/sync_tokens?select=user_id,open_at,sleep_at&token_hash=eq.${encodeURIComponent(tokenHash)}&revoked_at=is.null&limit=1`;
+      const url = `${rest}/sync_tokens?select=user_id,open_at,sleep_at,woke_at&token_hash=eq.${encodeURIComponent(tokenHash)}&revoked_at=is.null&limit=1`;
       const res = await check(await f(url, { headers: headers(serviceKey) }), '查詢金鑰');
       const rows = (await res.json()) as TokenOwner[];
       return rows[0] ?? null;

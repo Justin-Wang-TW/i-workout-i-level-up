@@ -11,8 +11,8 @@ const KIND: Record<string, { type: WorkoutType; name: string }> = {
   other: { type: 'other', name: '運動' },
 };
 
-/** 睡滿這麼久才算一晚結束；還沒到就保留入睡時間，半夜短暫醒來會接著算 */
-const FULL_NIGHT_MIN = 7 * 60;
+/** 睡眠模式關閉後這麼久以內又開啟，算半夜短暫醒來，接著原本的入睡時間算 */
+const WAKE_GAP_MIN = 60;
 const MIN_SLEEP_MIN = 60;
 const MAX_SLEEP_MIN = 14 * 60;
 const MAX_WORKOUT_MIN = 360;
@@ -52,23 +52,26 @@ export async function handleUrlSync(req: Request, db: SyncDb, now = new Date(), 
   }
 
   if (event === 'bed') {
-    const resumed = owner.sleep_at && minutesSince(owner.sleep_at, now) < MAX_SLEEP_MIN;
-    await db.touchToken(hash, at, { sleep_at: resumed ? owner.sleep_at : at });
+    // 沒有先關閉過就再次開啟（例如白天按播放鍵測試過），一律從現在重新算
+    const resumed =
+      owner.sleep_at && owner.woke_at && minutesSince(owner.woke_at, now) <= WAKE_GAP_MIN && minutesSince(owner.sleep_at, now) < MAX_SLEEP_MIN;
+    await db.touchToken(hash, at, { sleep_at: resumed ? owner.sleep_at : at, woke_at: null });
     return text('入定開始，好好休息。');
   }
 
   if (event === 'wake') {
     if (!owner.sleep_at) return text('沒有收到睡眠模式開啟的時間，請確認「開啟」的自動化有打開。', 422);
+    if (owner.woke_at) return text('這段睡眠已經記錄過了。');
     const min = minutesSince(owner.sleep_at, now);
     if (min > MAX_SLEEP_MIN) {
       await db.touchToken(hash, at, { sleep_at: null });
       return text('這段時間不像一晚的睡眠，沒有記錄。', 422);
     }
-    if (min < MIN_SLEEP_MIN) return text('目前不到 1 小時，再睡一下會接著算。');
+    await db.touchToken(hash, at, { woke_at: at });
+    if (min < MIN_SLEEP_MIN) return text('連線成功。這次不到 1 小時，沒有記錄睡眠。');
     const hours = Math.round(min / 6) / 10;
     const before = await db.getSleepHours(owner.user_id, day);
     if (hours > (before ?? 0)) await db.upsertDailyHealth({ ...base, sleep_hours: hours });
-    await db.touchToken(hash, at, { sleep_at: min >= FULL_NIGHT_MIN ? null : owner.sleep_at });
     return text(`早安，睡了 ${hours} 小時，已同步。`);
   }
 

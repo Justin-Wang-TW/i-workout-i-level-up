@@ -32,12 +32,14 @@ export interface TokenOwner {
   /** 進行中的體能訓練、睡眠模式的開始時間（專用網址同步用） */
   open_at?: string | null;
   sleep_at?: string | null;
+  /** 最近一次睡眠模式關閉的時間；重新開啟後清空 */
+  woke_at?: string | null;
 }
 
 /** 資料庫操作介面：正式環境用 Supabase REST，測試時用記憶體 */
 export interface SyncDb {
   findActiveToken(tokenHash: string): Promise<TokenOwner | null>;
-  touchToken(tokenHash: string, at: string, patch?: Pick<TokenOwner, 'open_at' | 'sleep_at'>): Promise<void>;
+  touchToken(tokenHash: string, at: string, patch?: Pick<TokenOwner, 'open_at' | 'sleep_at' | 'woke_at'>): Promise<void>;
   getSleepHours(userId: string, day: string): Promise<number | null>;
   addWorkout(row: WorkoutRow): Promise<void>;
   upsertDailyHealth(row: DailyHealthRow): Promise<void>;
