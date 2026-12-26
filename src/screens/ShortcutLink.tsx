@@ -17,6 +17,31 @@ import { setCloudState } from '../state/game.ts';
 const HOLE = '在這裡貼上網址';
 const DESCRIBE = `先建立一個「文字」動作，內容是「${HOLE}」。再尋找今天所有的「步數」健康樣本，計算數值的總和。接著用「取得 URL 的內容」，網址是那段文字後面直接接上總和，中間不要空格，方法用 GET。最後顯示 URL 的內容。捷徑名稱取為「${SHORTCUT_NAME}」。`;
 
+/** 睡眠、體能訓練的捷徑：某個時機自動打開網址。每個時機各做一個捷徑 */
+interface TriggerShortcut {
+  event: SyncEvent;
+  /** 選單上的短名稱 */
+  label: string;
+  name: string;
+  /** 接在「當」後面的觸發條件 */
+  when: string;
+}
+
+const SLEEP_SHORTCUTS: TriggerShortcut[] = [
+  { event: 'bed', label: '開啟時', name: '我運動我升級入睡', when: '「睡眠」專注模式開啟' },
+  { event: 'wake', label: '關閉時', name: '我運動我升級起床', when: '「睡眠」專注模式關閉' },
+];
+
+const WORKOUT_SHORTCUTS: TriggerShortcut[] = [
+  { event: 'start', label: '開始', name: '我運動我升級運動開始', when: '任何類型的體能訓練開始' },
+  { event: 'walk', label: '步行結束', name: '我運動我升級步行結束', when: '「步行」體能訓練結束' },
+  { event: 'run', label: '跑步結束', name: '我運動我升級跑步結束', when: '「跑步」體能訓練結束' },
+  { event: 'other', label: '其他結束', name: '我運動我升級運動結束', when: '「傳統肌力訓練」體能訓練結束' },
+];
+
+const describeTrigger = (t: TriggerShortcut) =>
+  `當${t.when}時，自動立即執行這個捷徑，執行前不要詢問。先建立一個「文字」動作，內容是「${HOLE}」。接著用「取得 URL 的內容」，網址就是那段文字，方法用 GET。最後用「顯示通知」顯示 URL 的內容。不要加其他動作。捷徑名稱取為「${t.name}」。`;
+
 function formatTime(iso?: string): string {
   if (!iso) return '尚無';
   const d = new Date(iso);
@@ -60,23 +85,63 @@ function Segmented<T extends string>({ items, value, onChange }: { items: [T, st
   );
 }
 
+type Way = 'ai' | 'hand';
+
+function WayPicker({ value, onChange }: { value: Way; onChange: (v: Way) => void }) {
+  return (
+    <Segmented
+      items={[
+        ['ai', '用一句話產生'],
+        ['hand', '自己加動作'],
+      ]}
+      value={value}
+      onChange={onChange}
+    />
+  );
+}
+
+function AiRequirement() {
+  return <p className="hint">需要 iPhone 15 Pro 以上、iOS 27，並已開啟 Apple Intelligence。不符合就選「自己加動作」。</p>;
+}
+
+/** 用描述產生「某個時機自動打開網址」的捷徑：先選要做哪一個，再複製描述與網址 */
+function TriggerAiGuide({ token, shortcuts, note }: { token: string; shortcuts: TriggerShortcut[]; note?: ReactNode }) {
+  const [event, setEvent] = useState(shortcuts[0].event);
+  const t = shortcuts.find((x) => x.event === event) ?? shortcuts[0];
+  return (
+    <>
+      <AiRequirement />
+      <p className="hint">每個時機各做一個捷徑。先選要做哪一個：</p>
+      <Segmented items={shortcuts.map((x): [SyncEvent, string] => [x.event, x.label])} value={t.event} onChange={setEvent} />
+      <CopyButton key={`say-${t.event}`} value={describeTrigger(t)}>
+        ① 複製「{t.label}」的捷徑描述
+      </CopyButton>
+      <ol>
+        <li>打開「捷徑」App，按「＋」，貼上描述後送出。</li>
+        <li>確認觸發條件是「{t.when.replace(/[「」]/g, '')}」。如果沒有，再送一句描述請它補上。</li>
+      </ol>
+      <CopyButton key={`url-${t.event}`} value={syncUrl(token, t.event)}>
+        ② 複製「{t.label}」的網址
+      </CopyButton>
+      <ol start={3}>
+        <li>回到「捷徑」，按「編輯」，把「{HOLE}」換成網址。</li>
+        <li>按播放鍵，允許連線。跳出遊戲的通知就接通了；如果寫「網址已經失效」，請重新複製網址。</li>
+      </ol>
+      {note}
+    </>
+  );
+}
+
 function StepsGuide({ token }: { token: string }) {
-  const [way, setWay] = useState<'ai' | 'hand'>('ai');
+  const [way, setWay] = useState<Way>('ai');
   const url = syncUrl(token, 'steps');
   return (
     <>
       <h3 className="sub-head">1．做捷徑</h3>
-      <Segmented
-        items={[
-          ['ai', '用一句話產生'],
-          ['hand', '自己加動作'],
-        ]}
-        value={way}
-        onChange={setWay}
-      />
+      <WayPicker value={way} onChange={setWay} />
       {way === 'ai' ? (
         <>
-          <p className="hint">需要 iPhone 15 Pro 以上、iOS 27，並已開啟 Apple Intelligence。不符合就選「自己加動作」。</p>
+          <AiRequirement />
           <CopyButton value={DESCRIBE}>① 先複製捷徑描述</CopyButton>
           <ol>
             <li>打開「捷徑」App，按「＋」，貼上描述後送出。</li>
@@ -117,17 +182,24 @@ function StepsGuide({ token }: { token: string }) {
 }
 
 function SleepGuide({ token }: { token: string }) {
+  const [way, setWay] = useState<Way>('ai');
   return (
     <>
-      <p className="hint">用睡眠模式開啟到關閉的時間，算出昨晚睡了幾小時。</p>
-      <ol>
-        <li>先到「健康」App 設好睡眠時間表，讓睡眠模式每天自動開關。</li>
-        <li>打開「捷徑」的「自動化」分頁，按「＋」，在專注模式裡選「睡眠」。</li>
-        <li>時機選「開啟」和「立即執行」，動作加入「取得 URL 的內容」，貼上「開啟」的網址。</li>
-        <li>再新增一個，時機選「關閉」，貼上「關閉」的網址。</li>
-      </ol>
-      <CopyButton value={syncUrl(token, 'bed')}>複製睡眠模式「開啟」的網址</CopyButton>
-      <CopyButton value={syncUrl(token, 'wake')}>複製睡眠模式「關閉」的網址</CopyButton>
+      <p className="hint">用睡眠模式開啟到關閉的時間，算出昨晚睡了幾小時。請先到「健康」App 設好睡眠時間表，讓睡眠模式每天自動開關。</p>
+      <WayPicker value={way} onChange={setWay} />
+      {way === 'ai' ? (
+        <TriggerAiGuide token={token} shortcuts={SLEEP_SHORTCUTS} note={<p className="hint">「開啟時」和「關閉時」兩個都要做，才算得出時數。</p>} />
+      ) : (
+        <>
+          <ol>
+            <li>打開「捷徑」的「自動化」分頁，按「＋」，在專注模式裡選「睡眠」。</li>
+            <li>時機選「開啟」和「立即執行」，動作加入「取得 URL 的內容」，貼上「開啟」的網址。</li>
+            <li>再新增一個，時機選「關閉」，貼上「關閉」的網址。</li>
+          </ol>
+          <CopyButton value={syncUrl(token, 'bed')}>複製睡眠模式「開啟」的網址</CopyButton>
+          <CopyButton value={syncUrl(token, 'wake')}>複製睡眠模式「關閉」的網址</CopyButton>
+        </>
+      )}
     </>
   );
 }
@@ -139,21 +211,37 @@ const WORKOUTS: [SyncEvent, string][] = [
 ];
 
 function WorkoutGuide({ token }: { token: string }) {
+  const [way, setWay] = useState<Way>('ai');
   return (
     <>
       <p className="hint">用「健身」App 或 Apple Watch 開始和結束體能訓練時，自動記下分鐘數。</p>
-      <ol>
-        <li>打開「捷徑」的「自動化」分頁，按「＋」，選「體能訓練」。</li>
-        <li>類型選「任何」，時機選「開始」，再選「立即執行」。</li>
-        <li>動作加入「取得 URL 的內容」，貼上「開始」的網址，其他不用改。</li>
-        <li>再新增一個，類型選你會做的運動，時機選「結束」，貼上對應的網址。每種運動各做一個。</li>
-      </ol>
-      <CopyButton value={syncUrl(token, 'start')}>複製「開始」的網址</CopyButton>
-      {WORKOUTS.map(([e, name]) => (
-        <CopyButton key={e} value={syncUrl(token, e)}>
-          複製「{name}結束」的網址
-        </CopyButton>
-      ))}
+      <WayPicker value={way} onChange={setWay} />
+      {way === 'ai' ? (
+        <TriggerAiGuide
+          token={token}
+          shortcuts={WORKOUT_SHORTCUTS}
+          note={
+            <p className="hint">
+              「開始」一定要做，再做你會用到的「結束」。「其他結束」的描述寫的是「傳統肌力訓練」，做別的運動時，貼上後改成那個運動的名稱。
+            </p>
+          }
+        />
+      ) : (
+        <>
+          <ol>
+            <li>打開「捷徑」的「自動化」分頁，按「＋」，選「體能訓練」。</li>
+            <li>類型選「任何」，時機選「開始」，再選「立即執行」。</li>
+            <li>動作加入「取得 URL 的內容」，貼上「開始」的網址，其他不用改。</li>
+            <li>再新增一個，類型選你會做的運動，時機選「結束」，貼上對應的網址。每種運動各做一個。</li>
+          </ol>
+          <CopyButton value={syncUrl(token, 'start')}>複製「開始」的網址</CopyButton>
+          {WORKOUTS.map(([e, name]) => (
+            <CopyButton key={e} value={syncUrl(token, e)}>
+              複製「{name}結束」的網址
+            </CopyButton>
+          ))}
+        </>
+      )}
       <p className="hint">沒有 Apple Watch 時，手機不一定支援。找不到或沒反應，先用步數就好，遊戲會用步數推算運動分鐘。</p>
     </>
   );

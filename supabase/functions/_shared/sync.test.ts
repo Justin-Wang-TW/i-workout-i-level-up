@@ -16,13 +16,13 @@ import {
 const NOW = new Date('2026-11-24T15:30:00Z');
 
 function memoryDb() {
-  const tokens: { user_id: string; token_hash: string; revoked_at: string | null; last_used_at?: string; open_at?: string | null; sleep_at?: string | null }[] = [];
+  const tokens: { user_id: string; token_hash: string; revoked_at: string | null; last_used_at?: string; open_at?: string | null; sleep_at?: string | null; woke_at?: string | null }[] = [];
   const health = new Map<string, DailyHealthRow>();
   let workouts: WorkoutRow[] = [];
   const db: SyncDb = {
     async findActiveToken(h) {
       const t = tokens.find((x) => x.token_hash === h && !x.revoked_at);
-      return t ? { user_id: t.user_id, open_at: t.open_at, sleep_at: t.sleep_at } : null;
+      return t ? { user_id: t.user_id, open_at: t.open_at, sleep_at: t.sleep_at, woke_at: t.woke_at } : null;
     },
     async touchToken(h, at, patch = {}) {
       const t = tokens.find((x) => x.token_hash === h);
@@ -234,5 +234,18 @@ describe('專用網址同步', () => {
     await open(m, k, '&e=wake', at('2026-11-25T06:30:00Z'));
     expect(m.health.get('u1|2026-11-25')?.sleep_hours).toBe(7.5);
     expect(m.health.get('u1|2026-11-25')?.steps).toBeUndefined();
+  });
+
+  it('睡眠：白天測試過播放鍵，不影響當晚的時數', async () => {
+    const m = memoryDb();
+    const k = await makeToken(m);
+    await open(m, k, '&e=bed', at('2026-11-24T06:00:00Z')); // 台北 14:00 測試
+    expect(await (await open(m, k, '&e=wake', at('2026-11-24T06:01:00Z'))).text()).toContain('連線成功');
+    await open(m, k, '&e=bed', at('2026-11-24T08:00:00Z')); // 16:00 只測試開啟
+    await open(m, k, '&e=bed', at('2026-11-24T15:00:00Z')); // 23:00 真的睡
+    await open(m, k, '&e=wake', at('2026-11-24T22:00:00Z')); // 06:00
+    expect(m.health.get('u1|2026-11-25')?.sleep_hours).toBe(7);
+    expect(await (await open(m, k, '&e=wake', at('2026-11-25T02:00:00Z'))).text()).toContain('已經記錄過');
+    expect(m.health.get('u1|2026-11-25')?.sleep_hours).toBe(7);
   });
 });
