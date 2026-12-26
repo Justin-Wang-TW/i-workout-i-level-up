@@ -6,9 +6,10 @@ export type WorkoutType = 'walking' | 'running' | 'other';
 export interface DailyHealthRow {
   user_id: string;
   date: string;
-  steps: number;
-  walk_run_km: number;
-  exercise_min: number;
+  /** 專用網址只送步數或睡眠其中一項；沒帶的欄位保留資料庫原本的值 */
+  steps?: number;
+  walk_run_km?: number;
+  exercise_min?: number;
   source: 'shortcut';
   received_at: string;
   /** v1.0 起；捷徑沒送時不帶這欄，避免覆蓋掉早上送過的睡眠 */
@@ -26,10 +27,19 @@ export interface WorkoutRow {
   source: 'shortcut';
 }
 
+export interface TokenOwner {
+  user_id: string;
+  /** 進行中的體能訓練、睡眠模式的開始時間（專用網址同步用） */
+  open_at?: string | null;
+  sleep_at?: string | null;
+}
+
 /** 資料庫操作介面：正式環境用 Supabase REST，測試時用記憶體 */
 export interface SyncDb {
-  findActiveToken(tokenHash: string): Promise<{ user_id: string } | null>;
-  touchToken(tokenHash: string, at: string): Promise<void>;
+  findActiveToken(tokenHash: string): Promise<TokenOwner | null>;
+  touchToken(tokenHash: string, at: string, patch?: Pick<TokenOwner, 'open_at' | 'sleep_at'>): Promise<void>;
+  getSleepHours(userId: string, day: string): Promise<number | null>;
+  addWorkout(row: WorkoutRow): Promise<void>;
   upsertDailyHealth(row: DailyHealthRow): Promise<void>;
   replaceShortcutWorkouts(userId: string, day: string, rows: WorkoutRow[]): Promise<void>;
   revokeTokens(userId: string, at: string): Promise<void>;

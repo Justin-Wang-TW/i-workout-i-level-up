@@ -379,7 +379,7 @@ export function setCloudState(save: SaveData, patch: Partial<CloudState>): SaveD
 
 /**
  * 把雲端的步數與體能訓練合併進存檔：
- * - 步數以捷徑為準（覆蓋手動輸入）
+ * - 步數以捷徑為準（覆蓋手動輸入）；0 表示當天只收到睡眠，步數不動
  * - 先前同步的體能訓練整批替換；網頁內手動新增的保留
  * - 在「健康」App 手動輸入的紀錄視為手動（修為減半）
  */
@@ -401,7 +401,7 @@ export function applyCloudHealth(save: SaveData, daily: CloudDailyRow[], workout
     const sleep = row && row.sleep_hours != null && Number(row.sleep_hours) > 0 ? Number(row.sleep_hours) : null;
     next = withDay(next, day, (log) => ({
       ...log,
-      ...(row ? { steps: Number(row.steps), stepsSource: 'shortcut' as const } : {}),
+      ...(row && Number(row.steps) > 0 ? { steps: Number(row.steps), stepsSource: 'shortcut' as const } : {}),
       ...(sleep !== null ? { sleepHours: sleep, sleepSource: 'shortcut' as const } : {}),
       workouts: [...log.workouts.filter((w) => !w.synced), ...synced],
     }));
@@ -412,7 +412,7 @@ export function applyCloudHealth(save: SaveData, daily: CloudDailyRow[], workout
   next = setCloudState(next, {
     lastFetchAt: new Date().toISOString(),
     lastReceivedAt: latest,
-    syncedDays: daily.map((d) => d.date),
+    syncedDays: daily.filter((d) => Number(d.steps) > 0).map((d) => d.date),
     receivedByDay,
   });
   return next;

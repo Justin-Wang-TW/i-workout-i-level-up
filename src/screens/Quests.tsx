@@ -152,7 +152,7 @@ export function Quests() {
       <Panel title="手動記錄">
         <p className="hint">
           {save.cloud?.linked
-            ? '步數與運動由 iPhone 捷徑每天 4 次自動同步，也可用「行功」GPS 記錄。漏掉時可到「設定」執行捷徑，或在此手動補登（修為減半）。'
+            ? '步數由 iPhone 捷徑自動同步，也可用「行功」GPS 記錄。漏掉時可到「設定」執行捷徑，或在此手動補登（修為減半）。'
             : '到「設定 › 連結 iPhone 健康」設定捷徑後會自動同步。在那之前可手動輸入，步數與運動功課的修為減半。'}
         </p>
         <div className="form-row">

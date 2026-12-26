@@ -37,7 +37,7 @@ export const MEAL_REMINDERS = [
   { id: 'dinner', time: '18:00', title: '酉時晚膳', body: '晚膳時辰到了，吃完記得到遊戲打卡（18:00–19:00）。' },
 ];
 
-/** 捷徑在 18:00 同步過，19:00 還沒收到今天的資料就提醒 */
+/** 19:00 還沒收到今天的步數就提醒 */
 export const SYNC_CHECK_TIME = '19:00';
 /** 週日晚上提醒首領還沒打倒 */
 export const BOSS_CHECK = { weekday: 6, time: '19:30' };

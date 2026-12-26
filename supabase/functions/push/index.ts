@@ -102,11 +102,11 @@ async function tick(now: Date): Promise<Response> {
   const subs = (await (await rest('push_subscriptions?select=*&limit=1000')).json()) as SubRow[];
   if (subs.length === 0) return json({ ok: true, sent: 0 });
 
-  // 今天（各自時區）有沒有收到捷徑資料
+  // 今天（各自時區）有沒有收到步數；只送睡眠的日子步數是 0，不算
   const userIds = [...new Set(subs.map((s) => s.user_id))];
   const since = new Date(now.getTime() - 2 * 86400_000).toISOString().slice(0, 10);
   const health = (await (
-    await rest(`daily_health?select=user_id,date&date=gte.${since}&user_id=in.(${userIds.join(',')})`)
+    await rest(`daily_health?select=user_id,date&steps=gt.0&date=gte.${since}&user_id=in.(${userIds.join(',')})`)
   ).json()) as { user_id: string; date: string }[];
   const tokens = (await (await rest(`sync_tokens?select=user_id&revoked_at=is.null&user_id=in.(${userIds.join(',')})`)).json()) as {
     user_id: string;

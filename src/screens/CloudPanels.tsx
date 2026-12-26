@@ -13,7 +13,6 @@ import {
   sendPasswordReset,
   setPassword,
   signInWithPassword,
-  SYNC_TIMES,
   type CloudUser,
 } from '../cloud/cloud.ts';
 import { disablePush, enablePush, currentSubscription, isIos, isStandalone, pushSupported, testPush } from '../cloud/push.ts';
@@ -368,7 +367,7 @@ export function RemindersPanel() {
       </label>
       <label className="switch-row">
         <input type="checkbox" checked={prefs.sync} onChange={(e) => set({ sync: e.target.checked })} />
-        <span>19:00 還沒收到捷徑資料時</span>
+        <span>19:00 還沒收到今天的步數時</span>
       </label>
       <label className="switch-row">
         <input type="checkbox" checked={prefs.expedition} onChange={(e) => set({ expedition: e.target.checked })} />
@@ -434,8 +433,8 @@ export function SyncHealthPanel() {
   const checks: Check[] = [
     {
       ok: !!cloud?.linked,
-      title: '同步金鑰',
-      detail: cloud?.linked ? `已產生（${fmt(cloud.tokenCreatedAt)}）` : '還沒產生。到下方「連結 iPhone 健康」按「產生同步金鑰」。',
+      title: '專用網址',
+      detail: cloud?.linked ? `已產生（${fmt(cloud.tokenCreatedAt)}）` : '還沒產生。到下方「連結 iPhone 健康」按「產生網址」。',
     },
     {
       ok: lastAt ? hoursSince < 26 : false,
@@ -447,13 +446,13 @@ export function SyncHealthPanel() {
     {
       ok: missing.length === 0,
       title: '這 7 天的同步紀錄',
-      detail: missing.length === 0 ? '每天都有收到' : `缺 ${missing.map((d) => d.slice(5).replace('-', '/')).join('、')}。7 天內在捷徑補送仍有效：執行捷徑前把日期改成那天即可，或直接在任務頁手動補登。`,
+      detail: missing.length === 0 ? '每天都有收到' : `缺 ${missing.map((d) => d.slice(5).replace('-', '/')).join('、')}。捷徑只送當天的步數，漏掉的日子請在任務頁手動補登。`,
     },
     {
       ok: bigExercise ? false : null,
       title: '欄位對應',
       detail: bigExercise
-        ? '有一天運動時間超過 300 分鐘，可能把步數或距離對應到「運動時間」了。請檢查捷徑「取得 URL 內容」裡三個欄位的變數。'
+        ? '有一天運動時間超過 300 分鐘，可能把步數或距離對應到「運動時間」了。請檢查舊版捷徑「取得 URL 內容」的欄位，或到下方改用新方式。'
         : '沒發現異常。',
     },
     {
@@ -466,7 +465,7 @@ export function SyncHealthPanel() {
   ];
 
   return (
-    <Panel title="靈脈健檢（同步狀態）" right={<span className="muted">排程 {SYNC_TIMES.join('、')}</span>}>
+    <Panel title="靈脈健檢（同步狀態）">
       <div className="sync-week" aria-label="近 7 天同步">
         {days.map((d) => (
           <span key={d} className={`sync-day ${synced.has(d) ? 'on' : d === today ? 'today' : 'off'}`}>

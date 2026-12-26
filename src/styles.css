@@ -915,11 +915,9 @@ textarea:focus {
   user-select: all;
   -webkit-user-select: all;
 }
-.token-box {
-  border: 1px dashed var(--jade);
-  border-radius: 10px;
-  padding: 4px 10px;
-  margin: 10px 0;
+.copy-manual {
+  display: block;
+  margin-top: 6px;
 }
 .error-text {
   color: var(--danger);
@@ -2731,6 +2729,7 @@ textarea:focus {
   color: var(--danger);
 }
 .segmented.seg-sm button {
+  justify-content: center;
   font-size: 13px;
   padding: 6px 4px;
 }

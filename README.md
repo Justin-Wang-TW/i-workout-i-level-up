@@ -4,6 +4,16 @@
 
 完整規格請看 [docs/SRS.md](docs/SRS.md)。
 
+## v1.10 新增
+
+| 功能 | 說明 |
+| --- | --- |
+| 捷徑設定簡化 | 每人一個專用網址，捷徑只要三個動作；iOS 27 且有 Apple Intelligence 的 iPhone 可貼上描述自動產生捷徑 |
+| 自動同步改用「打開 App」觸發 | 手機鎖住時讀不到健康資料，所以不再建議固定時間 |
+| 睡眠、體能訓練 | 睡眠模式開關、體能訓練開始與結束各打開一個網址，伺服器自己算長度 |
+
+舊版捷徑（標頭 `x-sync-token` ＋ JSON）仍可使用。
+
 ## v1.9.2 修正
 
 淬體練完後按鈕不再關閉，當天可以無限次再練；修為與累進進度仍是每天只算一次。
@@ -105,7 +115,7 @@ v1.9.1：前奏只播一次，之後在曲子中段無縫循環，不再播到�
 | 體魄／身法／根骨／神識四項屬性 | ✅ |
 | 手動輸入步數與運動（修為減半） | ✅ |
 | 紀錄頁、修為明細、備份與還原、加入主畫面、離線開啟 | ✅ |
-| iPhone 捷徑每天 12:00、18:00、22:00、23:50 自動同步步數、距離、運動時間（需設定 Supabase） | ✅ |
+| iPhone 捷徑自動同步步數、睡眠、體能訓練（需設定 Supabase） | ✅ |
 | 行功：GPS 記錄健走／跑步路線並畫在地圖上（軌跡只存在手機） | ✅ |
 | 匯入 GPX 路線：用 Open GPX Tracker、Strava 等 App 在螢幕關閉時錄製，再匯入遊戲 | ✅ v0.6 |
 | 按時用膳：早 08:00–09:00、午 11:30–12:30、晚 18:00–19:00 打卡各 +10 修為 | ✅ v0.4 |
@@ -163,7 +173,7 @@ v1.9.1：前奏只播一次，之後在曲子中段無縫循環，不再播到�
    - Variables 分頁 › New repository variable：`SUPABASE_URL`、`SUPABASE_ANON_KEY`、`SUPABASE_PROJECT_REF`
    - Secrets 分頁 › New repository secret：`SUPABASE_ACCESS_TOKEN`（第 5 步的權杖）
 7. **部署**：Actions › 「Deploy Supabase functions」› Run workflow；完成後再執行「Deploy to GitHub Pages」› Run workflow。
-8. **設定捷徑**：打開遊戲 › 設定 › 連結 iPhone 健康 › 產生同步金鑰，照畫面上的教學製作捷徑（詳見 [shortcuts/README.md](shortcuts/README.md)）。
+8. **設定捷徑**：打開遊戲 › 設定 › 連結 iPhone 健康 › 產生網址，照畫面上的步驟製作捷徑（詳見 [shortcuts/README.md](shortcuts/README.md)）。
 
 > 公開金鑰（anon / publishable）本來就會放在網頁裡，可以公開；`SUPABASE_ACCESS_TOKEN` 與 service role 金鑰絕對不要放進程式碼。
 > Supabase 免費專案長時間沒有任何使用可能被暫停，每天的捷徑同步通常就能維持運作；若被暫停，到 Supabase 儀表板按恢復即可。
